@@ -71,3 +71,37 @@ Karena same-origin policy, JavaScript Roti tidak dapat membaca DOM/hasil iframe 
 - Meta Graph API bukan solusi gratis untuk mencari semua akun publik: dokumentasi menyatakan API berfokus pada akun profesional yang mengotorisasi aplikasi, dengan batasan untuk akun konsumen.
 
 Sumber terkini: [StoriesIG MCP](https://storiesig.info/en/mcp/), [AnonyIG MCP](https://anonyig.com/en/mcp/), [Meta Instagram API overview](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api).
+
+## Pembaruan integrasi Roti Cerdas — 21 Desember 2026
+
+Roti sekarang menamai jalur otomatis sebagai **Roti Cerdas**. Ini adalah pengatur fallback deterministik, bukan model AI yang mengarang atau membaca isi situs lain:
+
+1. **Profil:** Instagram web public → Bibliogram → yt-dlp (best effort) jika hasil sebelumnya belum menyediakan postingan. Bila Instagram mengirim HTTP 429, Roti menghentikan percobaan lanjutan untuk sementara agar tidak memperpanjang pembatasan.
+2. **Story:** mencoba yt-dlp best-effort. Jika tidak berhasil, UI menawarkan Snapgram di panel Roti sebagai viewer tertanam. Isi iframe tetap berasal dari Snapgram dan tidak bisa dibaca sebagai JSON oleh JavaScript Roti.
+3. **Sorotan:** hasil native hanya tersedia bila layanan yang dikonfigurasi (misalnya Apify atau service yang dikelola operator) dipilih secara eksplisit. Tidak ada biaya provider yang dipanggil otomatis.
+
+### Pembaruan hasil verifikasi sumber eksternal
+
+- **AnonyIG (`anonyig.com`)**: halaman web mengklaim viewer publik gratis, sedangkan koneksi MCP untuk hasil terstruktur meminta sign-in dan persetujuan OAuth. MCP mendukung profil, post, Reel, Story, dan Highlights; kuota MCP awal yang dipublikasikan adalah 50 request gratis. Viewer web gratis tidak otomatis menjadi REST API untuk backend Roti.
+- **StoriesIG.info**: MCP mendukung profil, post/carousel, Story, Highlights, dan link media. Koneksi MCP memakai OAuth dan kuota awal yang dipublikasikan adalah 50 request gratis. REST API mengarahkan integrator untuk menghubungi penyedia; belum ada kontrak request/response publik yang bisa langsung dipasang di Roti.
+- **FastDL (`fastdl.app/api`)**: halaman API mengonfirmasi dukungan profil, video/foto post, Highlight, dan Story, tetapi meminta calon integrator menghubungi penyedia untuk mendapatkan akses. Belum ada kredensial/kontrak akses di proyek ini.
+- **IGExport (`igexport.com`)**: Terms of Service terbaru yang diperiksa melarang pengumpulan massal, automated scraping, dan mengakali batas layanan. Karena itu situs tersebut tidak dipakai sebagai target scraper Roti.
+- **Snapgram (`snapgram.io`)**: dapat ditampilkan di iframe/panel Roti sebagai viewer web. Iframe bukan API; Roti tidak dapat membaca hasil internal iframe lintas-domain tanpa API atau dukungan postMessage dari Snapgram.
+- **Situs viewer lain yang dikirim:** `insta-stories-viewer.com`, `iqsaved.com`, `pathsocial.com`, `anonyviewer.com`, `storiesig.com`, `imginn.com`, `dolphinradar.com`, `anonystoryviewer.com`, `anonystory.com`, `anonyig.io`, `insnoop.com`, `inviziogram.com`, dan `anonstories.org`. Dalam pemeriksaan dokumentasi publik yang tersedia, belum ditemukan kontrak API resmi yang cukup untuk mengintegrasikan username → JSON/media ke backend Roti. Situs-situs itu tidak akan diperlakukan sebagai API hanya berdasarkan form HTML.
+
+### Status dan batas integrasi
+
+| Jalur | Status Roti | Keterangan |
+|---|---|---|
+| Instagram web public | Aktif di mode otomatis | Bisa dibatasi/berubah oleh Instagram |
+| Bibliogram | Aktif sebagai fallback | Sumber publik lama; bisa tidak tersedia |
+| yt-dlp | Aktif best-effort bila binary terpasang | Tidak menjamin semua profil/Story |
+| Snapgram | Viewer tertanam | Hasil tidak menjadi kartu data native |
+| AnonyIG MCP | Belum tersambung | Perlu sign-in/OAuth dan integrasi klien MCP |
+| StoriesIG MCP/REST | Belum tersambung | MCP OAuth / akses REST dari penyedia |
+| FastDL API | Belum tersambung | Perlu akses penyedia |
+| Apify | Opsional, hanya dipilih eksplisit | Dapat menimbulkan biaya |
+| Instagrapi | Opsional, server milik operator | Perlu URL dan key di Environment Variables |
+| IGExport dan viewer web lain | Tidak dijadikan scraper | Tidak ada kontrak API yang sesuai; IGExport melarang scraping otomatis/bulk |
+
+Tidak ada rotasi proxy/IP, pemutaran cookie, peniruan login, atau upaya menghindari rate limit. Konten akun privat dan Close Friends tidak diakses. Hasil hanya ditampilkan bila sumber benar-benar mengembalikan data.

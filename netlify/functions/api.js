@@ -5,7 +5,7 @@ const ytdlp = require("./ytdlp");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const json = (code, obj) => ({ statusCode: code, headers: { "content-type": "application/json", "cache-control": "no-store" }, body: JSON.stringify(obj) });
 const fail = (msg, code = 400) => json(code, { error: msg });
-const VERSI = "2026-12-21p-roti-native-instagram-providers";
+const VERSI = "2026-12-21q-roti-smart-instagram-engine";
 function isHostOrSubdomain(host, roots) {
   const value = String(host || '').toLowerCase().replace(/\.$/, '');
   return roots.some((root) => value === root || value.endsWith('.' + root));
@@ -631,6 +631,7 @@ async function profile(platform, u, provider = "auto") {
       user: { handle: x.username, name: x.full_name, avatar: x.profile_pic_url_hd, bio: x.biography, verified: x.is_verified, priv: x.is_private,
         stats: { Pengikut: x.edge_followed_by.count, Mengikuti: x.edge_follow.count, Postingan: x.edge_owner_to_timeline_media.count } },
       posts: (x.edge_owner_to_timeline_media.edges || []).map((e) => ({ cover: e.node.display_url, title: "", caption: bgCaption(e.node), url: `https://www.instagram.com/p/${e.node.shortcode}/`, time: e.node.taken_at_timestamp || null })),
+      source: "Instagram web public",
     };
   } catch (e) { publicError = e; }
 
@@ -646,29 +647,49 @@ async function profile(platform, u, provider = "auto") {
     try { return await instagrapiRequest('profile', { username: u }); }
     catch (e) { serviceError = e; }
   }
-  if (!publicResult && publicError && /429|rate limit|too many requests/i.test(String(publicError.message || "")) && !hasInstaService) {
+  if (!publicResult && publicError && /429|rate limit|too many requests/i.test(String(publicError.message || ""))) {
     return {
       user: { handle: u, name: "@" + u, avatar: "", bio: "", verified: false, priv: false, stats: {} },
-      posts: [], officialOnly: true,
-      notice: "Instagram membatasi permintaan otomatis. Buka profil asli melalui Instagram; data dan statistik tidak dibuat-buat.",
+      posts: [], officialOnly: true, source: "dibatasi Instagram",
+      notice: "Instagram sedang membatasi permintaan server (429). Mesin Roti menghentikan percobaan otomatis agar tidak memperpanjang pembatasan. Coba lagi nanti atau gunakan sumber yang memang sudah kamu hubungkan.",
     };
   }
   if (publicResult) {
     if (!publicResult.posts.length && !publicResult.user.priv) {
-      try { const b = await bibliogramProfile(u); if (b.posts.length) publicResult.posts = b.posts; }
-      catch (e) { console.warn("Bibliogram profil:", e.message); }
+      try {
+        const b = await bibliogramProfile(u);
+        if (b.posts.length) { publicResult.posts = b.posts; publicResult.source = "Instagram web public + Bibliogram"; }
+      } catch (e) { console.warn("Bibliogram profil:", e.message); }
+      if (!publicResult.posts.length && ytdlp.hasYtDlp()) {
+        try {
+          const fallback = await ytdlp.extractInstagramProfile(u);
+          if (fallback.posts.length) {
+            publicResult.posts = fallback.posts;
+            publicResult.source = "Instagram web public + yt-dlp";
+          }
+        } catch (e) { console.warn("yt-dlp profil Instagram:", e.message); }
+      }
     }
     return publicResult;
   }
-  try { return await bibliogramProfile(u); }
-  catch (e) { console.warn("Bibliogram profil:", e.message); }
-  // Do not fabricate follower counts or post data when Instagram blocks access.
-  // Return a useful official-profile link fallback so the menu still opens IG.
+  try {
+    const b = await bibliogramProfile(u);
+    b.source = "Bibliogram";
+    return b;
+  } catch (e) { console.warn("Bibliogram profil:", e.message); }
+  if (ytdlp.hasYtDlp()) {
+    try {
+      const fallback = await ytdlp.extractInstagramProfile(u);
+      if (fallback.posts.length) return fallback;
+    } catch (e) { console.warn("yt-dlp profil Instagram:", e.message); }
+  }
+  // Do not fabricate follower counts or post data when all public engines fail.
   return {
     user: { handle: u, name: "@" + u, avatar: "", bio: "", verified: false, priv: false, stats: {} },
     posts: [],
     officialOnly: true,
-    notice: "Instagram membatasi pembacaan profil otomatis. Profil asli tetap bisa dibuka langsung di Instagram.",
+    source: "semua sumber publik tidak tersedia",
+    notice: "Mesin Roti sudah mencoba sumber publik yang tersedia (Instagram, Bibliogram, lalu yt-dlp), tetapi belum mendapat data yang dapat diverifikasi. Profil asli tetap bisa dibuka langsung di Instagram.",
   };
 }
 
@@ -840,18 +861,26 @@ exports.handler = async (event) => {
     if (p.a === "dl") return await dl(p.u, p.n);
     if (p.a === "rss") return await rss(p.q, (event.headers || {}).host);
     if (p.a === "igproviders") return json(200, {
+      engine: "Roti Smart Engine",
+      mode: "automatic-public-fallback",
       providers: {
-        auto: true,
+        instagram_public: true,
+        bibliogram: true,
+        ytdlp: ytdlp.hasYtDlp(),
         apify: !!process.env.APIFY_TOKEN,
         instagrapi: !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY),
         snapgram: true,
-        storiesig: false,
-        anonyig: false
+        anonyig_mcp: false,
+        storiesig_mcp: false,
+        fastdl_api: false
       },
       notes: {
-        storiesig: "Memerlukan kontrak REST atau alur OAuth resmi dari penyedia.",
-        anonyig: "Memerlukan koneksi MCP/OAuth dari penyedia.",
-        snapgram: "Viewer halaman; bukan data JSON native."
+        automatic: "Profil: Instagram publik → Bibliogram → yt-dlp. Story: yt-dlp best-effort. Tidak mengirim username massal ke situs yang hanya menyediakan formulir web.",
+        anonyig_mcp: "MCP tersedia tetapi perlu proses sign-in/OAuth penyedia; belum tersambung ke Netlify.",
+        storiesig_mcp: "MCP/OAuth tersedia dengan trial terbatas; REST API perlu akses penyedia.",
+        fastdl_api: "API tersedia melalui akses/kontak penyedia; belum ada kredensial di server.",
+        igexport: "Tidak digunakan sebagai scraper otomatis; ketentuan IGExport melarang scraping otomatis/bulk.",
+        website_only: "Situs viewer berbasis halaman tidak dapat diperlakukan sebagai API tanpa izin dan kontrak data."
       }
     });
     if (p.a === "ping") return json(200, {

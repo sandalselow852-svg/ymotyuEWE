@@ -1,31 +1,36 @@
-# Integrasi Instagram Roti Manis
+# Mesin pencarian Instagram Roti Manis
 
-## Yang berubah
+## Cara kerja Roti Cerdas
 
-Menu Instagram di halaman utama Roti Manis sekarang memiliki tiga penampil terpisah:
+Pilihan default **Roti Cerdas — otomatis, sumber publik gratis** menggunakan urutan sumber yang memang terhubung:
 
-- **Profil** → `https://www.snapgram.io/id/instagram-profile-viewer/`
-- **Story** → `https://www.snapgram.io/id/anonymous-instagram-story-viewer/`
-- **Sorotan** → `https://www.snapgram.io/id/instagram-highlights-viewer/`
+1. **Profil:** Instagram web public → Bibliogram → yt-dlp best-effort jika sumber sebelumnya belum mengembalikan postingan.
+2. **Story:** yt-dlp best-effort. Jika gagal, Roti menawarkan Snapgram Story Viewer di panel.
+3. **Sorotan:** data native perlu provider yang sudah dikonfigurasi secara eksplisit. Jika belum tersedia, pengguna dapat mencoba Snapgram Highlights Viewer di panel.
 
-Roti mengirim username yang sudah divalidasi sebagai parameter `?username=` dan memuat halaman penampil di dalam panel hasil Roti. Halaman pembungkus KBK tidak ditampilkan. Pada mode Profil, Snapgram menyatakan bahwa halaman profilnya juga menampilkan data profil publik, posting, Story, dan Sorotan.
+Roti menampilkan sumber data yang berhasil mengembalikan hasil. Bila Instagram memberikan HTTP 429, percobaan lanjutan dihentikan sementara untuk menghindari permintaan berulang ke endpoint yang sedang membatasi.
 
-## Batas teknis yang tidak boleh disamarkan
+## Situs-situs yang disebut
 
-1. Konten penampil berasal dari Snapgram, bukan data yang diambil dan disimpan oleh Roti.
-2. Browser menerapkan pembatasan lintas-domain. Roti tidak dapat membaca, mengubah, atau menyusun ulang hasil dari dalam iframe Snapgram menjadi kartu native Roti kecuali Snapgram menyediakan API atau `postMessage` resmi.
-3. Bila Snapgram menolak penyematan iframe melalui kebijakan keamanan, browser tidak dapat memaksa halaman itu tampil di panel. Tombol cadangan membuka sumber yang sama di tab baru.
-4. Parameter `?username=` mengikuti pola yang dipakai file HTML KBK. Pola ini diketahui dari file Story KBK; untuk halaman Profil dan Sorotan, perilaku pengisian otomatis perlu dikonfirmasi melalui pengujian langsung setelah deployment. Jika Snapgram tidak membaca parameter itu pada salah satu halaman, username dapat dimasukkan di kolom pencarian yang tampil di dalam panel.
-5. Hanya konten publik yang dapat ditampilkan. Akun privat, Close Friends, konten yang dihapus/kedaluwarsa, atau konten yang tidak dapat diakses penyedia tidak dijanjikan tersedia.
-6. Tidak ada proxy bergilir, rotasi IP, pemutaran cookie, atau retry agresif untuk menghindari pembatasan Instagram. Cara tersebut bukan perbaikan yang stabil dan dapat membuat layanan ditolak.
+- **AnonyIG (`anonyig.com`)**: viewer web untuk konten publik; MCP menyediakan profil, post, Story, dan Highlights. Koneksi MCP memerlukan sign-in/OAuth dan kuota awal 50 request gratis. Belum disambungkan ke Roti.
+- **StoriesIG (`storiesig.info`)**: MCP menyediakan profil, post/carousel, Story, dan Highlights. Memerlukan OAuth dan kuota awal 50 request gratis; REST API mengarahkan integrator untuk menghubungi penyedia. Belum disambungkan.
+- **FastDL (`fastdl.app`)**: halaman API mencantumkan profil, video/foto post, Highlight, dan Story, tetapi akses integrator perlu diminta kepada penyedia. Belum disambungkan.
+- **Snapgram (`snapgram.io`)**: dapat dimuat sebagai viewer di panel Roti, tetapi bukan hasil data native. Roti tidak dapat membaca isi iframe lintas-domain.
+- **IGExport (`igexport.com`)**: tidak digunakan sebagai scraper otomatis karena Terms of Service melarang automated scraping/bulk dan mengakali batas layanan.
+- **Belum ditemukan kontrak API publik yang cukup untuk integrasi native:** `insta-stories-viewer.com`, `iqsaved.com`, `pathsocial.com`, `anonyviewer.com`, `storiesig.com`, `imginn.com`, `dolphinradar.com`, `anonystoryviewer.com`, `anonystory.com`, `anonyig.io`, `insnoop.com`, `inviziogram.com`, dan `anonstories.org`.
+
+## Kenapa tidak semua situs bisa berjalan tersembunyi
+
+Website viewer dengan formulir input bukan otomatis API. Mengatur `iframe.src` hanya memuat halaman; browser tidak mengizinkan JavaScript Roti membaca hasil halaman dari domain lain atau menekan tombol formulir lintas-domain tanpa dukungan penyedia seperti API atau `postMessage`. Mengambil alih halaman web sebagai browser tersembunyi juga tidak menjamin hasilnya bisa diekstrak, stabil, atau diizinkan penyedia.
+
+Karena itu Roti tidak mengirim username ke 18 situs sekaligus, tidak scraping otomatis situs yang melarangnya, tidak menggunakan rotasi IP/cookie, dan tidak mengarang hasil saat sumber gagal. Untuk menyambungkan API/MCP pihak ketiga secara native dibutuhkan alur autentikasi resmi dan format respons API yang didukung penyedia.
 
 ## Tes setelah deployment
 
-1. Buka Roti Manis dan pilih **Instagram**.
-2. Pilih **Profil**, masukkan username akun publik, lalu tekan **Cari**.
-3. Ulangi pada **Story** dan **Sorotan**.
-4. Pastikan isi Snapgram muncul di panel hasil. Bila ada pesan yang melarang penyematan atau panel kosong, gunakan tombol cadangan pada panel. Itu berarti kebijakan Snapgram/browser tidak mengizinkan iframe; tidak ada perubahan JavaScript di Roti yang dapat menghapus larangan tersebut.
+1. Buka Roti Manis dan pilih **Instagram → Profil**.
+2. Pastikan dropdown **Mesin pencarian Instagram** memilih **Roti Cerdas — otomatis**.
+3. Masukkan username akun publik dan tekan **Cari**. Bila data berhasil, periksa label sumber data.
+4. Uji **Story** dan **Sorotan**. Bila tidak tersedia dari engine native, gunakan tombol Snapgram yang muncul di area hasil.
+5. Uji juga dari domain Netlify yang live. Tes lokal tidak menjamin provider menerima semua username.
 
-## Untuk hasil native di dalam Roti
-
-Agar Roti sendiri yang menampilkan kartu profil, daftar Story, dan album Sorotan tanpa antarmuka Snapgram, diperlukan API resmi/berlisensi dari Meta atau penyedia yang secara eksplisit memberi akses integrasi. Token/izin penyedia harus dipasang sebagai environment variable server-side di Netlify/layanan backend dan tidak boleh ditaruh di HTML publik.
+Hanya konten publik yang dapat diakses. Akun privat, Close Friends, konten yang dihapus/kedaluwarsa, atau konten yang tidak tersedia dari sumber tidak dapat dijanjikan muncul.

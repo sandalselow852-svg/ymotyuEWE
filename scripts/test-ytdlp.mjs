@@ -47,6 +47,21 @@ assert.equal(profile.user.handle, 'creator');
 assert.equal(profile.posts.length, 1);
 assert.match(profile.posts[0].url, /12345$/);
 
+const igProfileFallback = adapter.normalizeInstagramProfile({
+  uploader: 'IG Creator',
+  playlist_count: 2,
+  entries: [
+    { id: 'AbC123', webpage_url: 'https://www.instagram.com/p/AbC123/', title: 'Foto 1', thumbnail: 'https://scontent.cdninstagram.com/a.jpg' },
+    { id: 'ReEl456', original_url: 'https://www.instagram.com/reel/ReEl456/', title: 'Reel 2' },
+    { id: 'bad', webpage_url: 'https://example.com/not-instagram', title: 'Jangan tampilkan' }
+  ]
+}, 'igcreator');
+assert.equal(igProfileFallback.user.handle, 'igcreator');
+assert.equal(igProfileFallback.posts.length, 2);
+assert.equal(igProfileFallback.source, 'yt-dlp (cadangan publik)');
+assert.equal(igProfileFallback.partial, true);
+assert.match(igProfileFallback.posts[0].url, /instagram\.com\/p\/AbC123/);
+
 // Exercise the child-process JSON adapter with a fake executable so this test
 // remains deterministic and does not depend on Instagram/TikTok being online.
 const dir = mkdtempSync(join(tmpdir(), 'roti-ytdlp-test-'));
@@ -66,6 +81,13 @@ try {
   assert.equal(pingBody.ok, true);
   assert.equal(pingBody.env.YTDLP, true);
   assert.ok(pingBody.env.MEDIA_CDN_ALLOWLIST >= 30);
+  const engineResponse = await api.handler({ queryStringParameters: { a: 'igproviders' }, headers: {} });
+  const engineBody = JSON.parse(engineResponse.body);
+  assert.equal(engineBody.engine, 'Roti Smart Engine');
+  assert.equal(engineBody.providers.instagram_public, true);
+  assert.equal(engineBody.providers.bibliogram, true);
+  assert.equal(engineBody.providers.anonyig_mcp, false);
+  assert.match(engineBody.notes.igexport, /melarang scraping otomatis/i);
 
   // yt-dlp often returns Google Video URLs for YouTube. The public download
   // route must allow known CDNs and reject arbitrary/private origins.

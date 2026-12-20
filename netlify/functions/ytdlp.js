@@ -259,6 +259,45 @@ async function extractTikTokProfile(username) {
   return normalizeProfile(info, username);
 }
 
+function normalizeInstagramProfile(info, username) {
+  const entries = Array.isArray(info && info.entries) ? info.entries.filter(Boolean) : [];
+  const posts = entries.map((entry) => {
+    const candidate = entry.webpage_url || entry.original_url || '';
+    if (!isHttpUrl(candidate)) return null;
+    const parsed = new URL(candidate);
+    if (!/(^|\.)instagram\.com$/i.test(parsed.hostname) || !/^\/(p|reel|reels|tv)\/[A-Za-z0-9_-]+/i.test(parsed.pathname)) return null;
+    return {
+      cover: bestThumbnail(entry) || '',
+      title: String(entry.title || entry.description || ''),
+      url: parsed.toString()
+    };
+  }).filter(Boolean);
+
+  return {
+    user: {
+      handle: username,
+      name: String(info.uploader || info.channel || username),
+      avatar: '',
+      bio: String(info.description || ''),
+      verified: false,
+      priv: false,
+      stats: posts.length ? { Postingan: Number(info.playlist_count || posts.length) } : {}
+    },
+    posts,
+    source: 'yt-dlp (cadangan publik)',
+    partial: true
+  };
+}
+
+async function extractInstagramProfile(username) {
+  const info = await runYtDlp(`https://www.instagram.com/${encodeURIComponent(username)}/`, {
+    flatPlaylist: true,
+    playlistEnd: 18,
+    timeoutMs: 26000
+  });
+  return normalizeInstagramProfile(info, username);
+}
+
 module.exports = {
   getBinaryPath,
   hasYtDlp,
@@ -266,5 +305,7 @@ module.exports = {
   normalizeMedia,
   normalizeProfile,
   extractMedia,
-  extractTikTokProfile
+  extractTikTokProfile,
+  normalizeInstagramProfile,
+  extractInstagramProfile
 };
