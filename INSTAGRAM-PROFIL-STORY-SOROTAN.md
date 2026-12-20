@@ -1,36 +1,33 @@
-# Mesin pencarian Instagram Roti Manis
+# Pencarian Instagram — Ultimate Profile Hunter
 
-## Cara kerja Roti Cerdas
+## Cara kerja
 
-Pilihan default **Roti Cerdas — otomatis, sumber publik gratis** menggunakan urutan sumber yang memang terhubung:
+Pencarian Instagram Profil, Story, dan Sorotan di Roti menggunakan satu mesin bernama **Ultimate Profile Hunter**. Tidak ada dropdown atau pilihan mesin pencarian.
 
-1. **Profil:** Instagram web public → Bibliogram → yt-dlp best-effort jika sumber sebelumnya belum mengembalikan postingan.
-2. **Story:** yt-dlp best-effort. Jika gagal, Roti menawarkan Snapgram Story Viewer di panel.
-3. **Sorotan:** data native perlu provider yang sudah dikonfigurasi secara eksplisit. Jika belum tersedia, pengguna dapat mencoba Snapgram Highlights Viewer di panel.
+Setelah username divalidasi, Roti membuat empat kartu tautan:
 
-Roti menampilkan sumber data yang berhasil mengembalikan hasil. Bila Instagram memberikan HTTP 429, percobaan lanjutan dihentikan sementara untuk menghindari permintaan berulang ke endpoint yang sedang membatasi.
+1. **Profil Instagram langsung** — `https://www.instagram.com/{username}/`
+2. **ExpertSaver** — `https://expertsaver.net/id/stories/{username}`
+3. **SnapSave** — `https://snapsave.app/en/instagram-stories/download.php?username={username}`
+4. **StorySaver** — `https://storysaver.net/profile/{username}`
 
-## Situs-situs yang disebut
+Tautan tampil di dalam hasil Roti. Ketika dipilih, halaman layanan dibuka pada tab baru. Username sudah disertakan di URL yang mendukung pola tersebut.
 
-- **AnonyIG (`anonyig.com`)**: viewer web untuk konten publik; MCP menyediakan profil, post, Story, dan Highlights. Koneksi MCP memerlukan sign-in/OAuth dan kuota awal 50 request gratis. Belum disambungkan ke Roti.
-- **StoriesIG (`storiesig.info`)**: MCP menyediakan profil, post/carousel, Story, dan Highlights. Memerlukan OAuth dan kuota awal 50 request gratis; REST API mengarahkan integrator untuk menghubungi penyedia. Belum disambungkan.
-- **FastDL (`fastdl.app`)**: halaman API mencantumkan profil, video/foto post, Highlight, dan Story, tetapi akses integrator perlu diminta kepada penyedia. Belum disambungkan.
-- **Snapgram (`snapgram.io`)**: dapat dimuat sebagai viewer di panel Roti, tetapi bukan hasil data native. Roti tidak dapat membaca isi iframe lintas-domain.
-- **IGExport (`igexport.com`)**: tidak digunakan sebagai scraper otomatis karena Terms of Service melarang automated scraping/bulk dan mengakali batas layanan.
-- **Belum ditemukan kontrak API publik yang cukup untuk integrasi native:** `insta-stories-viewer.com`, `iqsaved.com`, `pathsocial.com`, `anonyviewer.com`, `storiesig.com`, `imginn.com`, `dolphinradar.com`, `anonystoryviewer.com`, `anonystory.com`, `anonyig.io`, `insnoop.com`, `inviziogram.com`, dan `anonstories.org`.
+## Batas penting
 
-## Kenapa tidak semua situs bisa berjalan tersembunyi
+HTML sumber tidak mengambil data dari layanan tersebut. Ia hanya menyiapkan empat link. Karena itu Roti tidak dapat menjanjikan semua link akan berfungsi, menampilkan konten pihak ketiga sebagai kartu native, atau melewati Cloudflare. Situs tujuan mungkin meminta username diketik ulang, mengubah format URL, membatasi permintaan, atau tidak tersedia. Hanya konten yang dapat diakses secara publik yang akan terlihat; akun privat dan Close Friends tidak dibuka.
 
-Website viewer dengan formulir input bukan otomatis API. Mengatur `iframe.src` hanya memuat halaman; browser tidak mengizinkan JavaScript Roti membaca hasil halaman dari domain lain atau menekan tombol formulir lintas-domain tanpa dukungan penyedia seperti API atau `postMessage`. Mengambil alih halaman web sebagai browser tersembunyi juga tidak menjamin hasilnya bisa diekstrak, stabil, atau diizinkan penyedia.
+## Yang tetap dipertahankan
 
-Karena itu Roti tidak mengirim username ke 18 situs sekaligus, tidak scraping otomatis situs yang melarangnya, tidak menggunakan rotasi IP/cookie, dan tidak mengarang hasil saat sumber gagal. Untuk menyambungkan API/MCP pihak ketiga secara native dibutuhkan alur autentikasi resmi dan format respons API yang didukung penyedia.
+- Download video/foto/MP3 di Roti tetap memakai alur yang sudah ada.
+- Profil, postingan, dan unduhan TikTok tetap berjalan seperti sebelumnya.
+- Pemantauan akun yang sudah ada tetap dipertahankan.
+- Pilihan mesin pencarian Instagram lama sudah dihapus dari antarmuka.
 
-## Tes setelah deployment
+## Cara uji
 
-1. Buka Roti Manis dan pilih **Instagram → Profil**.
-2. Pastikan dropdown **Mesin pencarian Instagram** memilih **Roti Cerdas — otomatis**.
-3. Masukkan username akun publik dan tekan **Cari**. Bila data berhasil, periksa label sumber data.
-4. Uji **Story** dan **Sorotan**. Bila tidak tersedia dari engine native, gunakan tombol Snapgram yang muncul di area hasil.
-5. Uji juga dari domain Netlify yang live. Tes lokal tidak menjamin provider menerima semua username.
-
-Hanya konten publik yang dapat diakses. Akun privat, Close Friends, konten yang dihapus/kedaluwarsa, atau konten yang tidak tersedia dari sumber tidak dapat dijanjikan muncul.
+1. Buka Roti, pilih **Instagram** lalu **Profil**, **Story**, atau **Sorotan**.
+2. Masukkan username biasa atau link profil Instagram.
+3. Pastikan empat kartu hasil muncul di halaman Roti.
+4. Pilih salah satu tombol **Buka layanan**. Situs tujuan terbuka dengan username pada URL.
+5. Ulangi dengan username yang memiliki titik atau garis bawah.

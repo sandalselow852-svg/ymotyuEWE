@@ -5,7 +5,7 @@
 <title>Roti Manis — Downloader & Profil</title>
 <meta name="claude:search" content="Roti Manis adalah web downloader sederhana tanpa login dan tanpa iklan. Unduh video TikTok tanpa watermark, foto, MP3, lihat profil dan story anonim TikTok dan Instagram. Tampilan putih, hitam, merah ala Apple.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Download video, lihat profil, Story, dan Sorotan Instagram publik di dalam Roti Manis.">
+<meta name="description" content="Download media dan cari profil serta layanan viewer Instagram dari Roti Manis.">
 <meta name="theme-color" content="#e11d2e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M12 28c-4-10 4-18 20-18s24 8 20 18c3 2 4 5 4 8v14a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6V36c0-3 1-6 4-8z' fill='%23e11d2e'/%3E%3C/svg%3E">
 <style>
@@ -24,7 +24,7 @@ h1 b{color:var(--red)}
 .seg button{flex:1;border:0;background:none;color:var(--mu);font:inherit;font-weight:600;font-size:15px;padding:9px 6px;border-radius:10px;cursor:pointer;transition:.2s}
 .seg button.on{background:var(--bg);color:var(--tx);box-shadow:0 1px 4px rgba(0,0,0,.12)}
 .seg.pl button.on{background:var(--red);color:#fff}
-.provider-wrap{margin:12px 0 0;display:none}.provider-wrap label{display:block;color:var(--mu);font-size:13px;font-weight:600;margin:0 0 6px 2px}.provider-wrap select{width:100%;border:1.5px solid var(--ln);background:var(--card);color:var(--tx);font:inherit;padding:11px 13px;border-radius:12px;outline:0}.provider-note{color:var(--mu);font-size:12px;margin:6px 2px 0}.ig-engine-catalog{margin:10px 2px 0;color:var(--mu);font-size:12px}.ig-engine-catalog summary{font-size:12px;margin:0}.ig-engine-catalog .engine-groups{display:grid;grid-template-columns:1fr;gap:7px;margin-top:8px}.ig-engine-catalog p{margin:0;line-height:1.5}.ig-engine-catalog b{color:var(--tx)}.box{display:flex;gap:8px;margin:16px 0 10px}
+.box{display:flex;gap:8px;margin:16px 0 10px}
 input{flex:1;min-width:0;border:1.5px solid var(--ln);background:var(--bg);color:var(--tx);font:inherit;padding:14px 16px;border-radius:14px;outline:0;transition:.2s}
 input:focus{border-color:var(--red);box-shadow:0 0 0 4px rgba(225,29,46,.12)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:var(--red);color:#fff;font:inherit;font-weight:600;padding:14px 22px;border-radius:14px;cursor:pointer;text-decoration:none;transition:.15s}
@@ -93,30 +93,6 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
 <div class="seg pl" id="pl"></div>
 <div class="seg" id="md"></div>
 <div class="seg" id="qs"></div>
-<div class="provider-wrap" id="ig-provider-wrap">
-  <label for="ig-provider">Mesin pencarian Instagram</label>
-  <select id="ig-provider">
-    <option value="auto">Roti Cerdas — otomatis, sumber publik gratis</option>
-    <option value="snapgram">Snapgram — viewer di panel Roti (bukan kartu native)</option>
-    <option value="apify">Apify API — kartu native Roti (berbayar; hanya jika dipilih)</option>
-    <option value="instagrapi">Server sendiri — perlu URL dan key yang kamu kelola</option>
-    <optgroup label="API pihak ketiga — belum terhubung">
-      <option value="anonyig" disabled>AnonyIG MCP — perlu sign-in/OAuth penyedia</option>
-      <option value="storiesig" disabled>StoriesIG MCP — perlu OAuth (trial terbatas)</option>
-      <option value="fastdl_api" disabled>FastDL API — perlu akses dari penyedia</option>
-    </optgroup>
-  </select>
-  <p class="provider-note" id="ig-provider-note">Mesin Roti mencoba sumber publik yang tersedia secara berurutan. Sumber berbayar tidak dijalankan otomatis.</p>
-  <details class="ig-engine-catalog">
-    <summary>Lihat semua mesin dan status integrasi</summary>
-    <div class="engine-groups">
-      <p><b>Mesin otomatis Roti:</b> Instagram publik → Bibliogram → yt-dlp (best effort). Untuk Story, yt-dlp dicoba sendiri; jika gagal, viewer Snapgram bisa dibuka di panel Roti.</p>
-      <p><b>API/MCP yang perlu koneksi penyedia:</b> AnonyIG MCP (sign-in/OAuth; 50 request awal), StoriesIG MCP (OAuth; 50 request awal), FastDL API (akses melalui penyedia). Belum ada koneksi/otorisasi di server ini.</p>
-      <p><b>Halaman viewer web yang kamu kirim:</b> insta-stories-viewer.com, iqsaved.com, pathsocial.com, anonyviewer.com, storiesig.com, imginn.com, dolphinradar.com, anonystoryviewer.com, anonystory.com, anonyig.io, insnoop.com, inviziogram.com, anonstories.org, dan halaman web FastDL/IGExport/Snapgram. Halaman web bukan otomatis API; tanpa API resmi, Roti tidak dapat mengambil isi iframe atau mengirim perintah submit lintas-domain.</p>
-      <p><b>IGExport:</b> tidak dipakai sebagai scraper otomatis; ketentuan situs melarang scraping otomatis/bulk. <b>Snapgram:</b> dapat dicoba sebagai viewer tertanam, tetapi hasilnya tetap dirender oleh situs itu, bukan menjadi kartu data native Roti.</p>
-    </div>
-  </details>
-</div>
 <div class="box"><input id="q" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="go">Cari</button></div>
 <p class="hint" id="hint"></p>
 <div id="out" aria-live="polite"></div>
@@ -156,7 +132,7 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
 <footer>Dibuat oleh <a href="https://www.tiktok.com/@rmikrnwn" target="_blank" rel="noopener">@rmikrnwn</a><br>Roti Manis · tanpa login · tanpa iklan</footer>
 </main>
 
-<script src="/ig-story-engine.js"></script>
+<script src="/ig-profile-hunter.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){k==='class'?e.className=a[k]:k.startsWith('on')?e.addEventListener(k.slice(2),a[k]):e.setAttribute(k,a[k])}c.flat().forEach(x=>x!=null&&e.append(x));return e};
@@ -165,7 +141,7 @@ const MD={download:'Download',profil:'Profil',story:'Story',sorotan:'Sorotan',pa
 const MODES={tiktok:['download','profil','story','pantau'],instagram:['download','profil','story','sorotan','pantau'],lain:['download']};
 const HINT={tiktok:{download:'Tempel link video atau foto TikTok',profil:'Username TikTok, contoh: rmikrnwn',story:'Username TikTok',pantau:'Username TikTok yang mau dipantau'},instagram:{download:'Tempel link Reel, foto, atau video Instagram',profil:'Username atau link profil Instagram',story:'Username Instagram',sorotan:'Username, link profil, atau link Sorotan Instagram',pantau:'Username Instagram yang mau dipantau'},lain:{download:'Tempel link X (Twitter) atau Pinterest'}};
 const QS={nowm:'Tanpa watermark',wm:'Dengan watermark',mp3:'MP3 saja'};
-const S={p:'tiktok',m:'download',q:'nowm',igProvider:'auto'};
+const S={p:'tiktok',m:'download',q:'nowm'};
 const img=(s,c)=>h('img',{src:s||'',class:c||'',referrerpolicy:'no-referrer',loading:'lazy',alt:''});
 const dlu=(u,n)=>DIRECT?u:API+'?a=dl&u='+encodeURIComponent(u)+'&n='+encodeURIComponent(n);
 const fmt=n=>n>=1e6?(n/1e6).toFixed(1)+' jt':n>=1e3?(n/1e3).toFixed(1)+' rb':String(n);
@@ -178,12 +154,8 @@ function draw(){
   const qk=S.p==='tiktok'?['nowm','wm','mp3']:['nowm','mp3'];if(!qk.includes(S.q))S.q='nowm';
   seg($('#qs'),Object.assign({},QS,S.p==='tiktok'?{}:{nowm:'Video / foto'}),qk,S.q,k=>{S.q=k;draw()});
   const igLookup=S.p==='instagram'&&['profil','story','sorotan'].includes(S.m);
-  $('#ig-provider-wrap').style.display=igLookup?'block':'none';
-  $('#ig-provider').value=S.igProvider||'auto';
   $('#q').placeholder=HINT[S.p][S.m];
-  $('#hint').textContent=dq?'':S.m==='pantau'?'Hanya data publik. Daftar disimpan di browsermu sendiri.':(igLookup?'Username diproses di belakang layar. Hanya hasil yang tersedia yang ditampilkan; akun privat tidak dibuka.':'Pencarian tidak membutuhkan login Instagram.');
-  const providerNotes={auto:'Roti Cerdas menjalankan fallback sumber publik yang tersedia secara berurutan: Instagram → Bibliogram → yt-dlp. Tidak mengirim username ke semua halaman web dan tidak menjalankan layanan berbayar otomatis.',apify:'Hasil Profil/Story/Sorotan berupa kartu native Roti. Perlu APIFY_TOKEN. Harga yang tercantum: Profil sekitar US$0,69/1.000 profil pada Free atau US$0,63 pada Starter; Story/Sorotan US$3/1.000 item. Simpan file permanen dimatikan agar tidak menambah biaya opsional. Harga dapat berubah.',instagrapi:'Memerlukan INSTAGRAPI_API_URL dan INSTAGRAPI_API_KEY di environment server. Pakai hanya sesi akun yang kamu kendalikan dan punya izin.',snapgram:'Pilihan ini hanya menampilkan viewer Snapgram di panel; isinya bukan JSON, jadi tidak bisa dibuat menjadi kartu native Roti.',storiesig:'Belum aktif. StoriesIG menyediakan MCP/OAuth dan REST melalui akses penyedia; belum tersambung ke server Roti. Trial awal terbatas, bukan gratis tanpa batas.',anonyig:'Belum aktif. AnonyIG menyediakan MCP untuk profil, post, Story dan Sorotan; koneksi pertama memerlukan sign-in/OAuth dan kuota awal 50 request.',fastdl_api:'Belum aktif. FastDL memang mencantumkan API profil, post, Story dan Sorotan, tetapi meminta integrator menghubungi penyedia untuk akses.'};
-  $('#ig-provider-note').textContent=providerNotes[S.igProvider]||providerNotes.auto;
+  $('#hint').textContent=dq?'':S.m==='pantau'?'Hanya data publik. Daftar disimpan di browsermu sendiri.':(igLookup?'Masukkan username Instagram. Roti menyiapkan beberapa tautan layanan dalam satu hasil; situs tujuan dibuka saat kamu memilihnya.':'Pencarian tidak membutuhkan login Instagram.');
   $('#go').textContent=dq?'Download':S.m==='pantau'?'Pantau':'Cari';
 }
 const API='/.netlify/functions/api';let DIRECT=false;
@@ -314,17 +286,42 @@ async function downloadPost(url){
     showVideo(result);
   }catch(e){msg('Unduhan postingan gagal: '+(e.message||'sumber tidak merespons'),true)}
 }
+function showInstagramHunter(rawValue, mode){
+  const engine=window.RotiInstagramHunter;
+  if(!engine||typeof engine.normalizeUsername!=='function'||typeof engine.destinations!=='function'){
+    return msg('Mesin pencarian Instagram belum termuat. Muat ulang Roti Manis.',true);
+  }
+  let username;
+  try{username=engine.normalizeUsername(rawValue)}catch(e){return msg(e.message||'Username Instagram tidak valid.',true)}
+  const modes={profil:'profil',story:'Story',sorotan:'Sorotan'};
+  const title=modes[mode]||'Instagram';
+  const destinations=engine.destinations(username);
+  const cards=destinations.map((item,index)=>{
+    const badge=h('span',{class:'mu',style:'font-size:11px;font-weight:700;letter-spacing:.04em'},index===0?'REKOMENDASI':'ALTERNATIF');
+    return h('div',{class:'card'},
+      h('div',{class:'row',style:'justify-content:space-between;align-items:flex-start'},
+        h('div',{},h('p',{class:'t'},item.title),h('p',{class:'mu'},item.description)),badge
+      ),
+      h('div',{class:'acts'},h('a',{class:'btn'+(index===0?'':' ghost'),href:item.url,target:'_blank',rel:'noopener noreferrer'},'Buka layanan ↗'))
+    );
+  });
+  const note=h('p',{class:'ig-note'},'Roti menyiapkan tautan untuk @'+username+'. Saat tautan dibuka, situs tujuan yang akan memproses username. Roti tidak mengambil isi halaman luar secara otomatis. Ketersediaan bergantung pada situs tersebut dan hanya konten yang memang publik yang dapat dilihat.');
+  $('#out').replaceChildren(
+    h('div',{class:'card'},h('p',{class:'t'},title+' Instagram · @'+username),h('p',{class:'mu'},'Empat tujuan pencarian telah disiapkan.'),note),
+    ...cards
+  );
+}
+
 function showProfile(d){
   const u=d.user;
   const profileUrl=S.p==='tiktok'?'https://www.tiktok.com/@'+encodeURIComponent(u.handle):'https://www.instagram.com/'+encodeURIComponent(u.handle)+'/';
   if(d.officialOnly){
     const note=d.notice||'Instagram sedang membatasi pembacaan profil otomatis. Data profil tidak akan dibuat-buat.';
     const actions=S.p==='instagram'?h('div',{class:'acts'},
-      h('button',{class:'btn',onclick:()=>showInstagramViewer('profil',u.handle||'')},'Coba viewer Profil di panel'),
-      h('button',{class:'btn ghost',onclick:()=>{S.igProvider='apify';$('#ig-provider').value='apify';draw();go()}},'Pakai Apify (bisa berbayar)'),
+      h('button',{class:'btn',onclick:()=>showInstagramHunter(u.handle||'', 'profil')},'Lihat pilihan layanan'),
       h('button',{class:'btn ghost',onclick:()=>{S.m='story';draw();$('#q').value=u.handle||'';go()}},'Cari Story')
     ):null;
-    $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},'Data profil belum tersedia'),h('p',{class:'ig-note'},note),h('p',{class:'mu'},'Pilih sumber lain pada bagian Mesin pencarian Instagram. Jika memakai Apify, pasang APIFY_TOKEN secara rahasia di Environment Variables Netlify.'),actions));
+    $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},'Data profil belum tersedia'),h('p',{class:'ig-note'},note),h('p',{class:'mu'},'Roti tidak dapat membaca profil secara langsung saat sumber publik membatasi permintaan. Coba tautan layanan yang disiapkan Roti.'),actions));
     return;
   }
   $('#out').replaceChildren(h('div',{class:'card'},h('div',{class:'row'},img(u.avatar,'av'),h('div',{},h('p',{class:'t'},(u.name||u.handle)+(u.verified?' ✓':'')),h('div',{class:'mu'},'@'+u.handle+(u.priv?' · privat':'')))),
@@ -334,60 +331,6 @@ function showProfile(d){
     S.p==='tiktok'?h('div',{class:'acts'},h('a',{class:'btn ghost',href:profileUrl,target:'_blank',rel:'noopener noreferrer'},'Buka profil asli')):null,
     d.posts.length?h('div',{class:'grid'},d.posts.map(p=>h('div',{class:'it',title:p.title,onclick:()=>previewPost(p.url,p.cover,p.title)},img(p.cover),S.p==='instagram'?h('button',{class:'btn',onclick:e=>{e.stopPropagation();previewPost(p.url,p.cover,p.title)},style:'position:absolute;left:6px;right:6px;bottom:6px;padding:7px;font-size:13px;border-radius:10px'},'Pratinjau'):h('div',{class:'post-actions'},h('button',{class:'btn ghost',onclick:e=>{e.stopPropagation();downloadPost(p.url)}},'Download'),h('button',{class:'btn',onclick:e=>{e.stopPropagation();previewPost(p.url,p.cover,p.title)}},'Buka postingan'))))):h('p',{class:'mu'},'Postingan tidak bisa ditampilkan.')));
 }
-function showInstagramViewer(mode,value){
-  const modeMap={profil:'profile',story:'story',sorotan:'highlights'};
-  const labels={profil:'Profil Instagram',story:'Instagram Story',sorotan:'Sorotan Instagram'};
-  let viewerUrl,username;
-  try{
-    const engine=window.RotiInstagramEngine;
-    if(!engine||typeof engine.viewerUrl!=='function')throw new Error('Mesin Instagram belum termuat. Muat ulang halaman Roti Manis.');
-    username=engine.normalizeViewerTarget(value,modeMap[mode]);
-    viewerUrl=engine.viewerUrl(value,modeMap[mode]);
-  }catch(e){msg(e.message||'Username atau link Instagram tidak valid.',true);return}
-
-  const frame=h('iframe',{
-    class:'ig-embed-frame',
-    title:labels[mode]+' untuk @'+username,
-    loading:'eager',
-    referrerpolicy:'strict-origin-when-cross-origin',
-    allow:'fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-write',
-    allowfullscreen:''
-  });
-  frame.src=viewerUrl;
-  const note=h('p',{class:'ig-note'},'Penampil '+labels[mode]+' dimuat langsung di area Roti Manis dari Snapgram. Hanya konten publik yang dapat ditampilkan. Hasil, ketersediaan, dan pemuatan tetap mengikuti layanan Snapgram serta batas privasi Instagram.');
-  const fallback=h('div',{class:'acts'},h('a',{class:'btn ghost',href:viewerUrl,target:'_blank',rel:'noopener noreferrer'},'Buka sumber jika panel tidak termuat'));
-  $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},labels[mode]+' · '+(String(username).startsWith('https://')?'tautan Instagram':'@'+username)),note,frame,fallback));
-}
-
-
-function showHighlights(d){
-  if(!d||!Array.isArray(d.groups)||!d.groups.length){
-    return $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},'Sorotan belum tersedia dari mesin native'),h('p',{class:'ig-note'},d&&d.note||'Tidak ada Sorotan publik yang berhasil dikembalikan oleh penyedia terpilih. Pastikan penyedia aktif dan akun bersifat publik.'),h('div',{class:'acts'},h('button',{class:'btn',onclick:()=>showInstagramViewer('sorotan',$('#q').value.trim())},'Coba Snapgram di panel Roti'))));
-  }
-  const sections=d.groups.map(group=>h('div',{class:'card'},
-    h('div',{class:'row'},group.cover?img(group.cover,'av'):null,h('div',{},h('p',{class:'t'},group.title||'Sorotan'),h('p',{class:'mu'},group.items.length+' item'))),
-    h('div',{class:'grid'},group.items.map((item,i)=>h('div',{class:'it',onclick:()=>openPreview(item.url,item.type,item.cover||group.cover)},item.cover?img(item.cover):h('div',{style:'padding:12px'},item.type==='video'?'Video':'Foto'),dBtn(item.url,'Simpan','sorotan-'+(i+1)+(item.type==='video'?'.mp4':'.jpg')))))
-  ));
-  $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},d.groups.length+' koleksi Sorotan'),h('p',{class:'mu'},'Hasil publik · '+(d.source||'penyedia Roti Manis'))),...sections);
-}
-
-function showStory(d){
-  if(d.external && S.p!=='instagram')return $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},d.note),h('div',{class:'acts'},h('a',{class:'btn',href:d.external,target:'_blank',rel:'noopener'},d.externalLabel||'Buka di situs resmi'))));
-  if(d.unavailable || d.external || !Array.isArray(d.items) || d.items.length===0){
-    const fallback = S.p==='instagram' ? h('div',{class:'acts'},
-      h('button',{class:'btn',onclick:()=>showInstagramViewer('story',$('#q').value.trim())},'Coba Snapgram di panel Roti')
-    ) : null;
-    return $('#out').replaceChildren(
-      h('div',{class:'card'},
-        h('p',{class:'t'},'Story belum tersedia dari mesin native'),
-        h('p',{class:'ig-note'},d.note||'Belum ada Story publik aktif, atau sumber Instagram sedang membatasi permintaan.'),
-        fallback
-      )
-    );
-  }
-  $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},d.items.length+' Story aktif'),h('p',{class:'mu'},'Sumber: '+(d.source||'mesin Roti Manis')),h('div',{class:'grid'},d.items.map((s,i)=>h('div',{class:'it',onclick:()=>openPreview(s.url,s.type,s.cover)},s.cover?img(s.cover):h('div',{style:'padding:12px'},s.type),dBtn(s.url,'Simpan','story-'+(i+1)+(s.type==='video'?'.mp4':'.jpg')))))));
-}
-
 const WK='rm_watch',sleep=t=>new Promise(r=>setTimeout(r,t));
 const wget=()=>{try{return JSON.parse(localStorage.getItem(WK)||'{}')}catch{return{}}};
 const wset=o=>{try{localStorage.setItem(WK,JSON.stringify(o))}catch{}};
@@ -420,22 +363,7 @@ async function go(){
     }
     else if(S.m==='pantau'){await watchAdd(S.p,q);$('#q').value=''}
     else if(S.p==='instagram'&&['profil','story','sorotan'].includes(S.m)){
-      const provider=S.igProvider||'auto';
-      if(provider==='snapgram'){
-        showInstagramViewer(S.m,q);
-      }else if(S.m==='profil'){
-        let result=await api({a:'profile',p:'instagram',q,provider});
-        if(result.run)result=await finishJob(result,'profilep','Mengambil profil Instagram');
-        showProfile(result);
-      }else if(S.m==='story'){
-        let result=await api({a:'story',p:'instagram',q,provider});
-        if(result.run)result=await finishJob(result,'storyp','Mengambil Story Instagram');
-        showStory(result);
-      }else{
-        let result=await api({a:'highlights',p:'instagram',q,provider});
-        if(result.run)result=await finishJob(result,'highlightsp','Mengambil Sorotan Instagram');
-        showHighlights(result);
-      }
+      showInstagramHunter(q,S.m);
     }
     else if(S.m==='profil')showProfile(await profileData(S.p,q));
     else{
@@ -443,10 +371,10 @@ async function go(){
       if(result.run)result=await finishJob(result,'storyp','Mengambil Story TikTok');
       showStory(result);
     }
-  }catch(e){if(S.p==='instagram'&&S.m==='story'){showStory({unavailable:true,note:'Story Instagram belum dapat dimuat di Roti Manis. '+(e.message||'Sumber publik tidak merespons.')})}else msg(e.message,true)}
+  }catch(e){msg(e.message||'Terjadi kesalahan saat memproses permintaan.',true)}
   finally{b.disabled=false;b.textContent=t}
 }
-$('#go').onclick=go;$('#q').addEventListener('keydown',e=>{if(e.key==='Enter')go()});$('#ig-provider').addEventListener('change',e=>{S.igProvider=e.target.value;draw()});
+$('#go').onclick=go;$('#q').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
 draw();
 </script>
 </body>

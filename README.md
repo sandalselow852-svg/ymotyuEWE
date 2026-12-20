@@ -1,14 +1,19 @@
 # Roti Manis — versi perbaikan deploy dan layanan
 
-## Mesin pencarian Instagram — Roti Cerdas
+## Pencarian Instagram — Ultimate Profile Hunter
 
-Pilihan default **Roti Cerdas — otomatis, sumber publik gratis** menjalankan mesin yang benar-benar tersambung secara berurutan. Profil mencoba Instagram publik → Bibliogram → yt-dlp best-effort. Story mencoba yt-dlp; jika tidak mendapat data, Roti menawarkan Snapgram sebagai viewer tertanam di panel. Bila Instagram mengirim HTTP 429, mesin menghentikan permintaan lanjutan sementara.
+Antarmuka Instagram Profil, Story, dan Sorotan memakai satu alur **Ultimate Profile Hunter** yang mengikuti HTML yang diberikan: setelah username divalidasi, Roti menampilkan empat tautan tujuan di dalam halaman Roti:
 
-Situs-situs yang dikirim tidak semuanya menyediakan API. AnonyIG MCP dan StoriesIG MCP perlu sign-in/OAuth; FastDL API meminta integrator menghubungi penyedia; IGExport melarang scraping otomatis/bulk pada Terms of Service. Situs yang hanya mempunyai form web tidak otomatis menjadi API. Isi iframe lintas-domain tidak dapat dibaca oleh JavaScript Roti tanpa API atau dukungan `postMessage`. Status lengkap ada di `INSTAGRAM-PROVIDERS-RESEARCH.md`.
+1. Profil Instagram langsung.
+2. ExpertSaver Story.
+3. SnapSave Instagram Story.
+4. StorySaver profile.
 
-Roti tidak mengirim username ke semua situs secara massal, tidak memakai rotasi proxy/cookie, tidak membuat data palsu, dan tidak menjalankan layanan berbayar secara otomatis. Apify hanya berjalan jika dipilih manual. Snapgram adalah viewer halaman, bukan hasil JSON/kartu native.
+**Dropdown/pilihan mesin pencarian sudah dihapus.** Pengguna cukup memilih Instagram → Profil/Story/Sorotan, mengetik username, lalu membuka layanan yang diinginkan. Username dimasukkan ke URL tujuan yang sesuai. Tidak ada klaim bahwa Roti mengekstrak data atau melewati Cloudflare.
 
-**Catatan:** Fitur TikTok LIVE telah dihapus sepenuhnya. Roti Manis kini fokus pada downloader, profil, Story, dan Pantau.
+Penting: HTML asal hanya membuat tautan setelah jeda waktu; ia bukan API dan tidak mengembalikan foto, story, sorotan, atau metadata ke Roti. Saat sebuah layanan dibuka, situs tujuan yang memproses username dan menampilkan hasilnya. Beberapa situs mungkin meminta input ulang, tidak mendukung URL langsung, atau sedang tidak tersedia. Akun privat dan Close Friends tetap tidak dapat diakses.
+
+Fitur unduh TikTok/Instagram, tampilan TikTok, pemantauan akun, dan fungsi lain tetap dipertahankan. Pencarian Profil/Story/Sorotan Instagram melalui antarmuka utama sekarang menggunakan Hunter, bukan pemilih provider lama.
 
 ## 1. Struktur proyek
 
@@ -99,7 +104,6 @@ Cara pemasangan dibuat otomatis:
 - **TikTok Download:** video publik, audio jika tersedia, dan foto/slideshow publik. Mesin yt-dlp dicoba lebih dahulu; TikWM menjadi fallback.
 - **TikTok Profil:** TikWM menjadi jalur pertama; yt-dlp mencoba daftar video publik jika TikWM gagal.
   Kartu postingan profil menyediakan dua aksi terpisah: **Buka postingan** untuk melihat video/foto carousel di dalam Roti, dan **Download** untuk menampilkan pilihan unduhan. Penampil carousel mendukung navigasi antar-media serta unduhan per foto/video; tombol Buka postingan tidak mengarah keluar ke situs TikTok.
-  Kartu postingan di profil menyediakan dua aksi terpisah: **Buka postingan** untuk menampilkan video/foto carousel di dalam Roti, dan **Download** untuk menampilkan file yang tersedia. Penampil carousel mendukung navigasi antar-media serta unduhan per foto/video; tombol Buka postingan tidak mengarah keluar ke situs TikTok.
 - **Instagram Download:** post, Reel, dan carousel publik. yt-dlp dicoba lebih dahulu, kemudian backend Instagram lama dan fallback lain.
 - **Lainnya:** yt-dlp diaktifkan untuk domain publik yang diizinkan seperti YouTube, Facebook, Vimeo, Dailymotion, Reddit, Twitch, SoundCloud, Mixcloud, Bandcamp, Bilibili, Rumble, Odysee, Archive.org, Tumblr, Flickr, Imgur, Giphy, Kick, Likee, Kwai, Weibo, MediaFire, TED, dan Loom. CDN media yang dikembalikan extractor juga diperiksa melalui allowlist sebelum dipakai tombol Download.
 
@@ -107,48 +111,28 @@ Rilis yang dipin: `2026.12.12` · asset: `yt-dlp_linux` · SHA-256: `57fb976d662
 
 **Batas yang perlu dipahami:** ini bukan API resmi Instagram/TikTok. Instagram/TikTok dapat meminta login, membatasi IP Netlify, mengubah halaman, menurunkan URL media, atau menolak akun privat. Download bisa gagal untuk konten privat, terhapus, age-gated, region-locked, atau yang hanya bisa diakses setelah login. Jika build tidak dapat mengunduh binary dari GitHub, build log akan menunjukkan error dan perlu diulang ketika GitHub dapat diakses.
 
-## 5. Mesin pencarian Instagram dari halaman Roti
+## 5. Pencarian Instagram — Ultimate Profile Hunter
 
-Kolom Cari menerima username (`@nama`) atau link profil Instagram. Pilihan default **Roti Cerdas** menjalankan fallback publik yang tersedia di backend. Profil mencoba endpoint publik Instagram; jika datanya belum cukup, Roti mencoba Bibliogram dan kemudian yt-dlp. Bila Instagram memberi HTTP 429, Roti berhenti mengirim permintaan lanjutan sementara.
+Pilih Instagram lalu Profil, Story, atau Sorotan. Masukkan username (`@nama`) atau link profil. Roti memvalidasi username dan menampilkan empat kartu tautan di halaman Roti:
 
-Story Instagram mencoba yt-dlp best-effort. Jika tidak ada data, tombol **Coba Snapgram di panel Roti** menampilkan halaman viewer di iframe. Sorotan juga memiliki opsi viewer Snapgram di panel apabila hasil native tidak tersedia. Viewer tertanam bukan API: hasilnya tetap berasal dari halaman Snapgram dan tidak dapat dibaca JavaScript Roti sebagai JSON/kartu native karena pembatasan lintas-domain.
+- Instagram langsung.
+- ExpertSaver Story.
+- SnapSave Instagram Story.
+- StorySaver profile.
 
-Di bagian **Mesin pencarian Instagram** ada daftar status sumber. AnonyIG MCP, StoriesIG MCP, dan FastDL API belum terhubung karena perlu otorisasi/akses dari penyedia. IGExport tidak digunakan sebagai scraper otomatis; ketentuannya melarang automated scraping/bulk. Daftar viewer web lain yang hanya menyediakan formulir tidak otomatis menjadi API.
+Tidak ada dropdown Mesin pencarian Instagram. Semua empat tujuan dibuat otomatis dalam satu hasil; pengguna tidak perlu memilih mesin lebih dahulu.
 
-## 7. Instagram dengan mode otomatis gratis
+HTML yang menjadi dasar fitur ini hanya membuat tautan. Ia bukan extractor/API, tidak mengumpulkan hasil halaman lain kembali ke Roti, dan tidak melakukan bypass Cloudflare. Setelah tombol layanan dipilih, situs pihak ketiga yang memproses username. Situs dapat meminta input ulang atau menolak permintaan. Akun privat dan Close Friends tidak diakses.
 
-Untuk penggunaan dasar, unggah isi ZIP ke root repository GitHub yang terhubung ke Netlify. Mode gratis tidak memerlukan token provider.
+## 6. Instagram Download dan pemantauan
 
-- **Profil:** Instagram web public → Bibliogram → yt-dlp best-effort jika hasil belum cukup.
-- **Story:** yt-dlp best-effort. Bila hasil tidak tersedia, UI menawarkan Snapgram viewer tertanam.
-- **Sorotan:** hasil native membutuhkan provider yang dipilih dan dikonfigurasi. Snapgram tersedia sebagai viewer tertanam jika diperlukan.
-- **Post/Reel:** yt-dlp dan extractor Instagram yang sudah ada; jika sumber menolak, Meta oEmbed bisa memberi pratinjau publik, bukan file asli.
+Download post/Reel/carousel Instagram tetap memakai alur backend yang sudah ada. Menu Pantau juga tetap memakai pembacaan profil publik best-effort. Keduanya tidak ditentukan oleh Hunter dan tidak memunculkan pemilih provider.
 
-Jika Instagram memberi 429, profil berhenti setelah respons tersebut agar tidak menambah permintaan ke endpoint yang sedang membatasi. Mode otomatis tidak memanggil Apify/Instagrapi secara diam-diam. Untuk status tiap situs yang kamu berikan, lihat `INSTAGRAM-PROVIDERS-RESEARCH.md`.
+## 7. Catatan integrasi lama
 
-## 8. Fallback tambahan (opsional)
+Kode backend masih menyimpan beberapa adapter Instagram opsional lama (misalnya Apify/Instagrapi) untuk kompatibilitas dan proses tertentu. Alur Profil/Story/Sorotan utama pada antarmuka ini tidak memanggil adapter tersebut; ia menggunakan Ultimate Profile Hunter. Token provider tidak diperlukan untuk memakai Hunter. Jangan memasukkan token ke file publik.
 
-Paket ini masih menyimpan integrasi Apify lama sebagai opsi backend untuk profil, post/Reel, dan endpoint Story bila dipanggil langsung. Alur Story Instagram pada antarmuka utama Roti saat ini memakai iframe Snapgram, bukan Actor Apify. Ini tidak wajib untuk deploy dasar GitHub-only; periksa harga dan kuota sebelum memakai layanan berbayar. Token hanya berada di backend:
-
-- **Profil Instagram:** fallback untuk profil publik saat jalur tanpa token dibatasi.
-- **Story Instagram:** tersedia sebagai opsi backend lama, tetapi tidak digunakan oleh tombol Story pada antarmuka ini.
-- **Download post/Reel/carousel:** dapat dipakai sebagai fallback jika jalur yt-dlp dan endpoint bawaan diblokir.
-
-Langkah pemasangan:
-
-1. Buat akun di [Apify](https://apify.com/) dan ambil Personal API token dari Settings → API & Integrations.
-2. Netlify → Site configuration → Environment variables → Add a variable.
-3. Tambahkan key `APIFY_TOKEN` dan masukkan token sebagai value. Pastikan variable tersedia untuk Functions/runtime.
-4. Trigger deploy ulang.
-5. Buka endpoint `?a=ping` dan periksa `env.APIFY_TOKEN` menjadi `true`.
-
-Actor yang dipakai:
-- Story: `coregent/instagram-stories-highlights-scraper`.
-- Profil dan post/Reel: `apify/instagram-scraper`.
-
-**Biaya dan batas:** Actor Story mengenakan biaya berdasarkan akun dan Story yang berhasil dikumpulkan; periksa harga serta kuota terbaru pada halaman Actor sebelum digunakan. Konten privat, Close Friends, dan Story akun yang tidak dapat diakses tidak akan terbuka. Story aktif umumnya hanya tersedia selama 24 jam. URL file yang diberikan Instagram dapat kedaluwarsa, jadi unduh segera. Actor Story: https://apify.com/coregent/instagram-stories-highlights-scraper . Actor profil/media: https://apify.com/apify/instagram-scraper .
-
-Catatan: jalur Apify/Instagrapi lama masih tersedia sebagai kode backend opsional, tetapi alur antarmuka Story Instagram yang aktif pada versi ini memakai iframe Snapgram sesuai pola HTML KBK. Agar hasil menjadi kartu native di Roti atau dapat diproses oleh backend, Snapgram harus menyediakan API resmi/kontrak integrasi yang terdokumentasi; iframe saja tidak cukup.
+Pemeriksaan lokal tidak menjamin bahwa empat situs eksternal selalu tersedia. Coba dari domain Netlify setelah deploy dan perhatikan bahwa masing-masing situs dapat mengubah format URL atau kebijakannya.
 
 ## 9. Aktifkan link platform lain (YouTube/Facebook/dll.)
 
@@ -225,8 +209,8 @@ Setelah itu deploy ulang. Instagram tetap dapat meminta verifikasi atau membloki
 | TikTok/Instagram video gagal | Platform sedang membatasi IP atau meminta autentikasi | Coba tautan publik lain; cek log Function. `APIFY_TOKEN` hanya fallback, tidak membuka akun privat |
 | `env.YTDLP` bernilai `false` | Binary tidak ikut dibundel saat build | Pastikan deploy dari GitHub, root repository benar, Build command `npm run build`, Node 22, dan build log berhasil mengunduh yt-dlp |
 | Build gagal mengunduh yt-dlp | Netlify tidak dapat mengakses GitHub atau checksum tidak cocok | Buka Build log. Jangan hapus pemeriksaan checksum; jalankan deploy ulang setelah akses GitHub pulih |
-| Instagram 429 / profil tidak tampil | Instagram membatasi IP Netlify | Backend berhenti mengulang endpoint yang sama; post/Reel mencoba oEmbed untuk pratinjau publik, Story mencoba yt-dlp, dan status kegagalan tetap di dalam Roti Manis |
-| Viewer Story Instagram kosong/tidak tampil | Snapgram dapat menolak iframe, tidak membaca query `username`, atau mengubah halaman | Coba tombol cadangan untuk membuka viewer langsung; bila viewer juga gagal, sumber pihak ketiga sedang tidak tersedia. Roti tidak memutar proxy untuk menghindari pembatasan |
+| Instagram 429 / profil tidak tampil | Instagram membatasi IP Netlify | Untuk Profil/Story/Sorotan, Hunter hanya menyiapkan tautan layanan; bila hasil situs luar kosong, periksa langsung situs tujuan. Download post/Reel tetap mengikuti batas backend Instagram |
+| Layanan Story/Profil tidak menemukan akun | Situs tujuan mungkin menolak URL langsung, meminta username ulang, atau sedang membatasi akses | Masukkan username pada situs tujuan sesuai instruksinya. Roti tidak bypass Cloudflare dan tidak dapat menjamin layanan pihak ketiga selalu tersedia |
 | Tidak ada Story TikTok | Endpoint TikWM/tt-dlp tidak memperoleh daftar Story aktif atau tt-dlp belum terpasang | Cek `features.tiktok_story_downloader` di `/health`; pastikan akun sedang punya Story aktif; pasang `TIKTOK_COOKIES_B64` dari sesi yang sah; link Story langsung juga bisa ditempel |
 | Link YouTube/Facebook belum didukung | `COBALT_API_URL` belum dipasang | Deploy/ gunakan instance Cobalt yang mengizinkan API access |
 
@@ -237,8 +221,3 @@ Setelah itu deploy ulang. Instagram tetap dapat meminta verifikasi atau membloki
 - Backend download hanya mengizinkan domain media yang dikenali/diizinkan; jangan menghapus validasi domain tersebut karena berisiko membuka SSRF.
 - Sebagian logika Bibliogram yang sudah ada merupakan snapshot proyek lama dan hanya fallback best-effort. Lisensi serta pemberitahuan ada di `BIBLIOGRAM-NOTICE.md`.
 - UI dipertahankan. File halaman sekarang berada di `public/index.html`; ubah konten developer di file itu bila memang diperlukan.
-## Mesin pencarian Instagram — Roti Cerdas
-
-Pilihan **Roti Cerdas** menjalankan sumber publik yang memang sudah terintegrasi secara berurutan. Profil mencoba Instagram publik, Bibliogram, lalu yt-dlp best-effort; Story mencoba yt-dlp, dan bila gagal UI menawarkan Snapgram sebagai viewer tertanam. Roti tidak mengirim username secara otomatis ke semua situs daftar karena banyak dari situs tersebut hanya menyediakan formulir web, bukan API yang dapat mengembalikan data ke fungsi Netlify.
-
-AnonyIG MCP, StoriesIG MCP, dan FastDL API memiliki jalur integrasi terpisah tetapi belum tersambung ke proyek ini: masing-masing memerlukan proses sign-in/OAuth, kuota/akses penyedia, atau kredensial. Apify dan service Instagrapi tetap hanya dijalankan ketika dipilih secara eksplisit. Periksa `INSTAGRAM-PROVIDERS-RESEARCH.md` untuk status tiap sumber dan batas teknisnya.

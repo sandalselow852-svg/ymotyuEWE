@@ -7,7 +7,7 @@
   },
   "scripts": {
     "build": "node scripts/install-ytdlp.mjs",
-    "check": "node --check netlify/functions/api.js && node --check netlify/functions/ytdlp.js && node --check scripts/install-ytdlp.mjs && node --check scripts/test-ytdlp.mjs && node --check public/ig-story-engine.js && node --check scripts/test-ig-engine.mjs && node scripts/check-inline-html.mjs",
-    "test": "node scripts/test-ytdlp.mjs && node scripts/test-ig-engine.mjs && node scripts/test-tiktok-profile-ui.mjs"
+    "check": "node --check netlify/functions/api.js && node --check netlify/functions/ytdlp.js && node --check scripts/install-ytdlp.mjs && node --check scripts/test-ytdlp.mjs && node --check public/ig-profile-hunter.js && node scripts/check-inline-html.mjs",
+    "test": "node scripts/test-ytdlp.mjs && node scripts/test-tiktok-profile-ui.mjs && node scripts/test-instagram-hunter.mjs && node scripts/test-instagram-hunter-ui.mjs"
   }
 }

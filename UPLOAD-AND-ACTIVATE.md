@@ -1,29 +1,23 @@
-# Roti Manis — upload Mesin Cerdas Instagram ke GitHub
+# Panduan upload Roti Manis — Ultimate Profile Hunter
 
-## Pasang
+1. Download ZIP pembaruan.
+2. Ekstrak ZIP di komputer.
+3. Buka repository GitHub yang terhubung dengan Netlify.
+4. Upload **isi folder hasil ekstrak** ke root repository, bukan ZIP-nya sebagai satu file.
+5. Pertahankan folder `public/`, `netlify/functions/`, `scripts/`, serta file `netlify.toml` dan `package.json`.
+6. Commit perubahan. Netlify akan menjalankan build otomatis jika integrasi GitHub aktif.
 
-1. Ekstrak ZIP.
-2. Buka repository GitHub Roti Manis yang terhubung ke Netlify.
-3. Unggah semua isi ZIP langsung ke root repository. Folder `public`, `netlify`, `scripts`, file `package.json`, dan `netlify.toml` harus terlihat langsung di root. Jangan unggah ZIP sebagai satu file.
-4. Commit perubahan ke branch yang terhubung ke Netlify.
-5. Netlify menjalankan `npm run build` dan menerbitkan halaman. `netlify.toml` mengatur Publish directory `public`, Functions directory `netlify/functions`, dan Node.js 22.
-6. Setelah deploy, buka `https://DOMAIN-KAMU/.netlify/functions/api?a=ping` dan pastikan respons berisi `ok: true` serta `env.YTDLP: true`.
+## Perubahan yang terlihat
 
-Upload statis/drag-and-drop saja tidak cukup karena proyek menggunakan Netlify Functions.
+- Dropdown **Mesin pencarian Instagram** dihapus.
+- Instagram → Profil/Story/Sorotan menampilkan satu hasil Ultimate Profile Hunter dengan empat tautan: Instagram, ExpertSaver, SnapSave, dan StorySaver.
+- Username ditambahkan ke URL yang mendukungnya. Klik **Buka layanan** untuk membuka dan memproses pencarian di situs tujuan.
+- Download dan fitur TikTok tidak diganti.
 
-## Mesin pencarian Instagram
+## Batas cara kerja
 
-- **Roti Cerdas — otomatis gratis:** Profil mencoba Instagram publik → Bibliogram → yt-dlp best-effort. Story mencoba yt-dlp; jika gagal, Roti menawarkan Snapgram tertanam di panel.
-- **Snapgram:** viewer web di panel Roti, bukan kartu hasil native. Isi iframe tidak dapat dibaca Roti karena batas lintas-domain.
-- **AnonyIG MCP:** mendukung profil, post, Story, dan Highlights; MCP perlu sign-in/OAuth. Belum terhubung ke backend Roti.
-- **StoriesIG MCP/REST:** mendukung profil/post/Story/Highlights; MCP perlu OAuth dan kuota trial awal terbatas. REST meminta integrator menghubungi penyedia. Belum terhubung.
-- **FastDL API:** dokumentasi mencantumkan profil, post, Story, dan Highlights, tetapi akses perlu diminta kepada penyedia. Belum terhubung.
-- **IGExport:** tidak digunakan sebagai scraper otomatis karena Terms of Service melarang automated scraping/bulk.
-- **Apify:** opsi terpisah yang bisa berbayar; hanya dijalankan jika dipilih manual dan `APIFY_TOKEN` dipasang di Environment Variables Netlify.
-- **Instagrapi:** opsi server sendiri; perlu `INSTAGRAPI_API_URL` dan `INSTAGRAPI_API_KEY`, dipilih manual.
+HTML yang diberikan hanya menyusun link; tidak ada API yang mengambil data dan menyalinnya kembali ke halaman Roti. Jadi empat tujuan tidak otomatis memberikan profil/foto/Story ke kartu native Roti. Tiap situs mengendalikan apakah URL langsung didukung, apakah username perlu dimasukkan ulang, dan apakah kontennya tersedia. Tidak ada bypass Cloudflare atau akses akun privat.
 
-Daftar lain yang kamu kirim—`insta-stories-viewer.com`, `iqsaved.com`, `pathsocial.com`, `anonyviewer.com`, `storiesig.com`, `imginn.com`, `dolphinradar.com`, `anonystoryviewer.com`, `anonystory.com`, `anonyig.io`, `insnoop.com`, `inviziogram.com`, dan `anonstories.org`—saat ini belum mempunyai kontrak API publik yang bisa dipasang langsung ke backend Roti. Halaman form tidak dapat dijadikan API hanya dengan membuka iframe dan mengirim username, karena Roti tidak dapat membaca hasil iframe lintas-domain.
+## Pemeriksaan
 
-## Hasil pemeriksaan
-
-Paket lolos pemeriksaan sintaks JavaScript dan tes otomatis lokal. Tes lokal tidak membuktikan Instagram atau provider eksternal akan selalu memberikan data di domain Netlify live. Bila Instagram memberi 429, Roti berhenti sementara. Hanya data publik yang benar-benar dikembalikan sumber yang ditampilkan; akun privat/Close Friends tidak diakses dan data tidak dibuat-buat.
+Paket ini sudah melewati `npm run check` dan `npm test` secara lokal. Pemeriksaan lokal bukan bukti semua situs pihak ketiga akan selalu berfungsi setelah deploy. Uji dari URL Netlify setelah proses deploy selesai.
