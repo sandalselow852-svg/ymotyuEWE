@@ -1,0 +1,16 @@
+# Roti Manis companion service: Instagram/TikTok Story fallback only.
+services:
+  - type: web
+    name: roti-manis-instagram-service
+    runtime: docker
+    plan: free
+    rootDir: instagrapi-service
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: SERVICE_API_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://roti-manis.netlify.app
