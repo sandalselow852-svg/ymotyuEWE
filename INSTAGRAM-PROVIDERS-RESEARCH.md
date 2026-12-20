@@ -15,7 +15,7 @@ Karena itu Roti Manis tidak mengirim username pengguna secara otomatis ke semua 
 | anonyig.com | Viewer Story publik tanpa login; juga profil dan Highlights | MCP di `https://api-wh.anonyig.com/instagram/mcp`; koneksi pertama perlu sign-in/sign-up penyedia | Bukan GitHub-only; perlu otorisasi penyedia |
 | insta-stories-viewer.com | Form pencarian username untuk Story anonim | Tidak ditemukan dokumentasi API publik | Halaman web saja, belum dapat dipanggil sebagai API |
 | storiesig.info | Viewer/download profil, post, foto/video, Highlight, Story | REST API tersedia melalui kontak; MCP menggunakan OAuth, trial 50 request lalu paket berbayar | Perlu akses/otorisasi penyedia |
-| snapgram.io | Downloader/penampil Story, post, foto, Reels, Highlights | Tidak ditemukan dokumentasi API publik | Halaman web saja |
+| snapgram.io | Halaman web penampil/download Story, post, foto, Reels, Highlights | HTML KBK memakai iframe ke halaman Snapgram dengan query `username`; tidak ditemukan kontrak API publik untuk mengambil JSON/media dari backend | Halaman web saja; tidak dapat dijadikan mesin tersembunyi yang hasilnya dibaca UI Roti |
 | igexport.com | Viewer dan downloader Story/Highlights/Reels/post | Tidak ditemukan API publik untuk integrasi ini; Terms melarang scraping otomatis/bulk dan menghindari batas layanan | Jangan dijadikan target scraper |
 | iqsaved.com | Viewer Story dan downloader konten Instagram | Tidak ditemukan dokumentasi API publik | Halaman web saja |
 | pathsocial.com | Viewer Story dan Highlights profil publik | Tidak ditemukan dokumentasi API publik | Halaman web saja |
@@ -50,3 +50,8 @@ Karena itu Roti Manis tidak mengirim username pengguna secara otomatis ke semua 
 ## Batas yang tidak bisa dihilangkan oleh perubahan kode
 
 Tanpa API yang terdokumentasi atau otorisasi/kunci dari penyedia, server Netlify tidak memiliki kontrak teknis yang stabil untuk mengirim username ke situs-situs tersebut dan menerima JSON/media. Upload ke GitHub hanya menyebarkan kode; tidak menciptakan akun penyedia, API token, kuota, atau izin akses. Instagram privat, Close Friends, Story yang sudah kedaluwarsa, atau konten yang tidak tersedia untuk publik tidak bisa dijanjikan dapat diambil.
+
+
+## Pemeriksaan file KBK yang diberikan
+
+`KBK-Instagram-Story-Viewer.html` berisi halaman pencarian dan sebuah iframe ke Snapgram. Fungsi `fetchStories()` hanya membentuk URL Snapgram dengan `?username=...` lalu menetapkan `iframe.src`; tidak ada request API terpisah, parser hasil, atau extractor Story di file itu. Karena same-origin policy, JavaScript halaman Roti tidak dapat membaca DOM/hasil iframe Snapgram lintas-domain tanpa dukungan eksplisit dari Snapgram (misalnya API atau `postMessage`). Oleh sebab itu integrasi yang dipasang memakai backend Roti, bukan menyembunyikan iframe yang tidak dapat mengirim hasil ke Roti.

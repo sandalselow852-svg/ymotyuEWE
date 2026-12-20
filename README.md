@@ -4,6 +4,16 @@
 
 # Roti Manis — versi perbaikan deploy dan layanan
 
+## 0. Catatan integrasi situs viewer Instagram pihak ketiga
+
+File KBK-Instagram-Story-Viewer.html yang disertakan diperiksa: fungsi pencariannya hanya mengganti alamat `iframe` ke halaman Snapgram dengan parameter `?username=...`; file itu tidak berisi extractor Instagram atau API sendiri. Parameter tersebut juga bukan kontrak API resmi yang terdokumentasi. Karena browser membatasi halaman Roti membaca isi iframe lintas-domain, iframe tersembunyi tidak dapat dipakai sebagai mesin belakang layar yang mengembalikan hasil ke UI Roti.
+
+Roti kini mengambil bagian input/pencarian yang diperlukan melalui adapter internal `public/ig-story-engine.js`, lalu mengirim username yang dinormalisasi ke Netlify Function `a=story`. Extractor sebenarnya tetap berjalan server-side melalui yt-dlp dan fallback yang telah tersedia. UI KBK/Snapgram tidak ditampilkan di Roti. File KBK asli tidak dimasukkan ke folder `public`, sehingga tidak menjadi halaman publik di situs. Paket ini tidak mengikis halaman web pihak ketiga atau mengakali proteksi mereka. Riset tiap domain dan status API ada di `INSTAGRAM-PROVIDERS-RESEARCH.md`.
+
+Yang bisa berjalan tanpa kredensial tambahan tetap dicoba otomatis: yt-dlp yang dibundel di Netlify, endpoint publik yang ada, dan Meta oEmbed untuk pratinjau post publik. Story juga mencoba yt-dlp. Jika semua jalur ditolak Instagram, halaman menampilkan status di Roti Manis tanpa membuka situs lain. Itu bukan jaminan bahwa setiap profil/Story akan berhasil.
+
+Integrasi AnonyIG MCP / StoriesIG MCP atau API pihak ketiga lain membutuhkan otorisasi/key dari penyedia. Token tidak boleh dimasukkan ke source code atau di-commit ke GitHub.
+
 Paket ini mempertahankan UI, warna, susunan halaman, tombol, dan alur menu Roti Manis. Perubahan utamanya adalah memasang mesin ekstraksi open-source yt-dlp dari GitHub secara otomatis saat Netlify build, memperbaiki penghubung backend, dan menambahkan mesin yt-dlp dan fallback Instagram berbasis Meta oEmbed tanpa token. Adapter Instagrapi/Render tetap tersedia sebagai opsi, tetapi tidak dibutuhkan untuk deploy dasar Netlify.
 
 ## 1. Struktur proyek
@@ -11,7 +21,8 @@ Paket ini mempertahankan UI, warna, susunan halaman, tombol, dan alur menu Roti 
 ```text
 roti-manis/
 ├── public/
-│   └── index.html                 # halaman web
+│   ├── index.html                 # halaman web utama
+│   └── ig-story-engine.js         # adapter pencarian Story internal (tanpa UI KBK)
 ├── netlify/
 │   └── functions/
 │       ├── api.js                 # backend API
@@ -19,7 +30,8 @@ roti-manis/
 │       └── vendor/                # binary diunduh otomatis saat build
 ├── scripts/
 │   ├── install-ytdlp.mjs          # download + verifikasi checksum dari GitHub
-│   └── test-ytdlp.mjs             # tes otomatis adapter dan Netlify Function
+│   ├── test-ytdlp.mjs             # tes adapter dan Netlify Function
+│   └── test-ig-engine.mjs         # tes adapter pencarian Instagram internal
 ├── instagrapi-service/            # adapter Instagram + TikTok Story (Docker/Python)
 ├── render.yaml                    # deploy otomatis dua service pendamping
 ├── netlify.toml                   # konfigurasi build Netlify
@@ -61,7 +73,7 @@ Backend yang benar akan mengembalikan JSON dengan versi:
 ```json
 {
   "ok": true,
-  "versi": "2026-12-20m-instagram-tokenless-oembed-github-only-fallback",
+  "versi": "2026-12-21n-instagram-internal-engine-pool",
   "ig_service_url": "",
   "env": {
     "YTDLP": true,
@@ -99,31 +111,37 @@ Rilis yang dipin: `2026.12.12` · asset: `yt-dlp_linux` · SHA-256: `57fb976d662
 
 **Batas yang perlu dipahami:** ini bukan API resmi Instagram/TikTok. Instagram/TikTok dapat meminta login, membatasi IP Netlify, mengubah halaman, menurunkan URL media, atau menolak akun privat. Download bisa gagal untuk konten privat, terhapus, age-gated, region-locked, atau yang hanya bisa diakses setelah login. Jika build tidak dapat mengunduh binary dari GitHub, build log akan menunjukkan error dan perlu diulang ketika GitHub dapat diakses.
 
-## 5. Fitur yang masih memiliki dependensi eksternal
+## 5. Integrasi Story Instagram dari halaman utama Roti
 
-- **Story Instagram:** service Instagrapi/Apify tetap opsional. Tanpa service tambahan, menu Story membuka halaman Story resmi Instagram jika ekstraksi otomatis gagal.
-- **Profil Instagram:** mencoba endpoint publik dan Bibliogram. Ketika Instagram membalas 429 atau meminta login, halaman menyediakan tautan langsung ke profil resmi; Apify tetap fallback opsional.
+Kolom Cari Roti menerima username (`@nama`), link profil, atau link Story Instagram yang memuat username. Adapter yang tidak menampilkan halaman terpisah membersihkan input, memvalidasi username, lalu memanggil `/.netlify/functions/api?a=story&p=instagram&q=...`. Backend mencoba yt-dlp; Instagrapi dan Apify hanya digunakan bila pemilik situs menambahkan akses yang sah di environment server. Tidak ada iframe Snapgram tersembunyi.
+
+**Penting:** halaman KBK yang diberikan bukan kode mesin Snapgram. Ia hanya menampilkan situs Snapgram dalam iframe dan menyetel parameter query. Tanpa API atau mekanisme integrasi yang didokumentasikan oleh Snapgram, halaman luar itu tidak dapat dijadikan backend tersembunyi yang hasilnya bisa dibaca Roti.
+
+## 6. Fitur yang masih memiliki dependensi eksternal
+
+- **Story Instagram:** mencoba yt-dlp yang dibundel tanpa kunci tambahan; Instagrapi/Apify tetap fallback opsional. Jika semua jalur gagal, status ditampilkan di Roti Manis tanpa membuka situs lain.
+- **Profil Instagram:** mencoba endpoint publik, Bibliogram, dan Apify jika token dipasang. Jika Instagram membalas 429 dan tidak ada penyedia aktif, status ditampilkan di Roti Manis tanpa tautan keluar.
 - **Story TikTok:** TikWM dicoba lebih dahulu; jika kosong, service pendamping Render menjalankan `tt-dlp` open-source. Link Story langsung juga didukung. Pencarian Story aktif berdasarkan username mungkin memerlukan cookie TikTok yang sah (`TIKTOK_COOKIES_B64`); Story yang sudah kedaluwarsa tidak dapat dipulihkan.
 - **X/Twitter dan Pinterest:** pengambilan media publik melalui endpoint yang ada, tergantung perubahan platform.
 - **Pantau:** menyimpan daftar akun di browser pengguna (`localStorage`) dan membandingkan data publik ketika tombol Cek digunakan.
 
 Sumber tidak resmi dapat berubah, membatasi IP, atau memutus endpoint tanpa pemberitahuan. Karena itu tidak ada implementasi downloader publik yang dapat menjamin setiap tautan selalu tersedia.
 
-## 6. Instagram tanpa token/cookie tambahan
+## 7. Instagram tanpa token/cookie tambahan
 
 Untuk penggunaan dasar, cukup unggah seluruh isi ZIP ke root repository GitHub yang sudah terhubung ke Netlify. Tidak perlu membuat akun Apify, memasukkan token, mengatur cookie/password, atau membuat service Render.
 
 Urutan otomatis:
 1. Post/Reel: yt-dlp bawaan dicoba lebih dahulu, lalu jalur publik Instagram yang sudah ada.
 2. Jika ekstraksi media ditolak, backend mencoba Meta Instagram oEmbed resmi tanpa access token untuk menampilkan pratinjau postingan publik.
-3. Jika data profil tidak bisa dibaca otomatis, menu Profil tetap menyediakan tautan ke profil asli Instagram tanpa mengarang statistik.
-4. Jika Story tidak bisa diambil otomatis, menu Story membuka halaman Story resmi Instagram; login dapat diperlukan.
+3. Jika data profil tidak bisa dibaca otomatis, menu Profil menampilkan status di dalam Roti Manis tanpa mengarang statistik.
+4. Jika Story tidak bisa diambil otomatis, menu Story menampilkan status di dalam Roti Manis dan tidak membuka domain lain.
 
 **Batas penting:** oEmbed menampilkan konten, bukan memberikan URL file asli untuk unduhan. Jadi ketika Instagram membatasi ekstraksi, postingan publik dapat tetap dipratinjau, tetapi tidak selalu dapat diunduh dari Roti Manis. Profil statistik, Story anonim, akun privat, dan Close Friends tidak dijamin tersedia tanpa izin/sesi yang sah. Tidak ada rotasi akun atau proxy untuk mengakali HTTP 429.
 
 Meta mengumumkan akses oEmbed tanpa token untuk Instagram/Facebook/Threads pada 15 Juni 2026, dengan batas 1.000 permintaan per endpoint per jam: https://developers.facebook.com/docs/graph-api/reference/instagram-oembed/.
 
-## 7. Fallback tambahan (opsional)
+## 8. Fallback tambahan (opsional)
 
 Paket ini masih menyediakan fallback Apify opsional untuk profil, post/Reel, dan Story publik. Ini tidak wajib untuk deploy dasar GitHub-only; periksa harga dan kuota sebelum memakai layanan berbayar. Token hanya berada di backend:
 
@@ -147,7 +165,7 @@ Actor yang dipakai:
 
 Untuk penggunaan tanpa Apify, fitur Download post/Reel publik tetap mencoba yt-dlp lebih dahulu. `IG_VIEWER` di `public/index.html` hanya menjadi viewer eksternal; ia tidak mengambil Story di backend dan tidak menjamin viewer pihak ketiga selalu tersedia.
 
-## 8. Aktifkan link platform lain (YouTube/Facebook/dll.)
+## 9. Aktifkan link platform lain (YouTube/Facebook/dll.)
 
 Tab **Lainnya** membutuhkan server Cobalt yang kamu kelola atau layanan yang memang memberi izin penggunaan API. Tambahkan di Netlify:
 
@@ -202,7 +220,7 @@ Untuk membuat file cookie Base64, jangan menaruh file asli di GitHub. Encode fil
 
 
 
-## 9. Adapter Instagrapi / Instaloader / tt-dlp
+## 10. Adapter Instagrapi / Instaloader / tt-dlp
 
 Folder `instagrapi-service/` adalah service Python terpisah, bukan Netlify Function. Saat Render Blueprint diterapkan, service ini menjadi fallback untuk profil dan download Instagram; Instaloader membantu Story bila sesi Instagram yang sah tersedia, sedangkan tt-dlp membantu Story TikTok. Jangan gunakan kredensial akun pribadi utama jika tidak memahami risikonya.
 
@@ -213,7 +231,7 @@ Ikuti `instagrapi-service/README.md`, deploy sebagai service Python, lalu tambah
 
 Setelah itu deploy ulang. Instagram tetap dapat meminta verifikasi atau memblokir sesi; fitur ini tidak membuka akun privat yang tidak memiliki izin.
 
-## 10. Pemecahan masalah
+## 11. Pemecahan masalah
 
 | Gejala | Penyebab paling mungkin | Tindakan |
 |---|---|---|
@@ -222,12 +240,12 @@ Setelah itu deploy ulang. Instagram tetap dapat meminta verifikasi atau membloki
 | TikTok/Instagram video gagal | Platform sedang membatasi IP atau meminta autentikasi | Coba tautan publik lain; cek log Function. `APIFY_TOKEN` hanya fallback, tidak membuka akun privat |
 | `env.YTDLP` bernilai `false` | Binary tidak ikut dibundel saat build | Pastikan deploy dari GitHub, root repository benar, Build command `npm run build`, Node 22, dan build log berhasil mengunduh yt-dlp |
 | Build gagal mengunduh yt-dlp | Netlify tidak dapat mengakses GitHub atau checksum tidak cocok | Buka Build log. Jangan hapus pemeriksaan checksum; jalankan deploy ulang setelah akses GitHub pulih |
-| Instagram 429 / profil tidak tampil | Instagram membatasi IP Netlify | Backend tidak mengulang scraping anonim setelah 429; Profil membuka halaman resmi, sedangkan post/Reel mencoba oEmbed resmi untuk pratinjau publik |
-| Tidak ada Story Instagram | Instagram dapat mewajibkan login atau membatasi akses otomatis | Menu Story membuka halaman resmi Instagram; akses mengikuti sesi dan izin akun yang melihatnya |
+| Instagram 429 / profil tidak tampil | Instagram membatasi IP Netlify | Backend berhenti mengulang endpoint yang sama; post/Reel mencoba oEmbed untuk pratinjau publik, Story mencoba yt-dlp, dan status kegagalan tetap di dalam Roti Manis |
+| Tidak ada Story Instagram | Instagram dapat membatasi akses otomatis atau tidak menyediakan Story publik | Coba lagi nanti atau gunakan penyedia API yang memberi otorisasi; Roti Manis tidak membuka tab/domain lain dan tidak menjanjikan akses ke akun privat |
 | Tidak ada Story TikTok | Endpoint TikWM/tt-dlp tidak memperoleh daftar Story aktif atau tt-dlp belum terpasang | Cek `features.tiktok_story_downloader` di `/health`; pastikan akun sedang punya Story aktif; pasang `TIKTOK_COOKIES_B64` dari sesi yang sah; link Story langsung juga bisa ditempel |
 | Link YouTube/Facebook belum didukung | `COBALT_API_URL` belum dipasang | Deploy/ gunakan instance Cobalt yang mengizinkan API access |
 
-## 11. Catatan keamanan dan lisensi
+## 12. Catatan keamanan dan lisensi
 
 - Jangan pernah memasukkan `APIFY_TOKEN`, `COBALT_API_KEY`, `INSTAGRAPI_API_KEY`, password Instagram, atau `SIGN_API_KEY` ke `public/index.html`.
 - Jangan commit file `.env`, file session, token, atau password ke GitHub. Gunakan Environment Variables pada host masing-masing.

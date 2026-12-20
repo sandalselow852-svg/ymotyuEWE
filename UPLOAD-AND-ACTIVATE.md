@@ -8,6 +8,8 @@
 4. Commit perubahan ke branch yang terhubung ke Netlify.
 5. Netlify akan otomatis menjalankan `npm run build`, memasang binary yt-dlp yang checksum-nya diverifikasi, lalu menerbitkan website.
 
+**Integrasi Instagram:** pastikan file `public/ig-story-engine.js` ikut terunggah bersama `public/index.html`. File itu adalah adapter internal tanpa tampilan. Jangan mengunggah HTML KBK ke folder `public`; UI pencarian tetap milik Roti Manis.
+
 Jangan ubah Base directory dari root. `netlify.toml` sudah mengatur Publish directory `public`, Functions directory `netlify/functions`, dan Node.js 22. Upload statis/drag-and-drop saja tidak cukup karena website menggunakan Netlify Functions.
 
 ## Instagram tanpa setup tambahan
@@ -21,3 +23,8 @@ Jika data profil otomatis ditolak (termasuk HTTP 429), menu Profil menampilkan t
 Buka `https://DOMAIN-WEB-KAMU/.netlify/functions/api?a=ping`. Pastikan respons JSON menampilkan `ok: true` dan `env.YTDLP: true`. `env.APIFY_TOKEN` boleh `false`; token tidak diperlukan untuk jalur dasar.
 
 **Catatan:** ZIP ini telah diuji secara lokal dengan pemeriksaan sintaks dan tes backend. Hasilnya belum membuktikan Instagram live di domain Netlify-mu; itu baru dapat dipastikan setelah commit dan deploy ke akun Netlify-mu.
+
+
+## Catatan mesin Instagram pihak ketiga
+
+Paket ini mencoba yt-dlp untuk Story publik dan menjaga hasil tetap di dalam Roti Manis. Daftar viewer pihak ketiga telah diperiksa; mayoritas tidak menyediakan dokumentasi API publik. AnonyIG/StoriesIG menyediakan integrasi MCP yang perlu otorisasi penyedia, sementara API REST StoriesIG memerlukan kontak untuk akses. Karena itu upload GitHub saja tidak dapat mengaktifkan layanan eksternal tersebut. Lihat `INSTAGRAM-PROVIDERS-RESEARCH.md`.
