@@ -10,6 +10,14 @@
 
 Jangan mengubah Base directory dari root. `netlify.toml` mengatur Publish directory `public`, Functions directory `netlify/functions`, dan Node.js 22. Upload statis/drag-and-drop saja tidak cukup karena proyek menggunakan Netlify Functions.
 
+## Pilihan mesin Instagram dan biaya
+
+- **Otomatis gratis**: mencoba sumber publik yang tersedia; tidak menjamin akses karena Instagram dapat membatasi permintaan.
+- **Apify**: berbayar sesuai pemakaian dan hanya berjalan jika dipilih manual. `APIFY_TOKEN` tidak dipakai oleh mode Otomatis.
+- **Server sendiri/Instagrapi**: perlu service dan key yang kamu kelola; hanya berjalan jika dipilih manual.
+- **Snapgram**: viewer tertanam; bukan hasil kartu native Roti.
+- StoriesIG/AnonyIG belum diaktifkan karena memerlukan otorisasi/API provider. Tidak ada layanan gratis tanpa batas yang dapat menjamin profil, Story, dan Sorotan semua akun.
+
 ## Menu Instagram yang diperbarui
 
 - **Profil** membuka Snapgram Profile Viewer di area hasil Roti.

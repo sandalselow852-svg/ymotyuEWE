@@ -5,7 +5,7 @@ const ytdlp = require("./ytdlp");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const json = (code, obj) => ({ statusCode: code, headers: { "content-type": "application/json", "cache-control": "no-store" }, body: JSON.stringify(obj) });
 const fail = (msg, code = 400) => json(code, { error: msg });
-const VERSI = "2026-12-21o-roti-instagram-story-adapter";
+const VERSI = "2026-12-21p-roti-native-instagram-providers";
 function isHostOrSubdomain(host, roots) {
   const value = String(host || '').toLowerCase().replace(/\.$/, '');
   return roots.some((root) => value === root || value.endsWith('.' + root));
@@ -202,7 +202,8 @@ async function instagrapiRequest(path, params = {}) {
 }
 
 // ---- Apify fallback untuk Instagram public (token hanya berada di server) ----
-const APIFY_STORY_ACTOR = "coregent~instagram-stories-highlights-scraper";
+const APIFY_STORY_ACTOR = process.env.APIFY_STORY_ACTOR || "first-penguin~instagram-stories-downloader";
+const APIFY_PROFILE_ACTOR = process.env.APIFY_PROFILE_ACTOR || "instagram-data-api~instagram-profile-scraper";
 const APIFY_IG_ACTOR = "apify~instagram-scraper";
 const APIFY_ID = /^[A-Za-z0-9_-]{5,100}$/;
 function apifyToken() {
@@ -255,28 +256,55 @@ async function apifyReadRows(runId, datasetId) {
 function apifyProfileShape(row) {
   if (!row || !(row.username || row.ownerUsername)) throw new Error("Apify tidak menemukan profil Instagram publik tersebut.");
   const username = row.username || row.ownerUsername;
-  const latest = Array.isArray(row.latestPosts) ? row.latestPosts : [];
+  const latest = Array.isArray(row.latestPosts) ? row.latestPosts : (Array.isArray(row.recentPosts) ? row.recentPosts : (Array.isArray(row.recentContent) ? row.recentContent : []));
+  const stats = {};
+  const counts = [
+    ["Pengikut", row.followers ?? row.followersCount],
+    ["Mengikuti", row.following ?? row.followsCount],
+    ["Postingan", row.posts ?? row.postsCount],
+  ];
+  for (const [label, value] of counts) if (value !== undefined && value !== null && Number.isFinite(Number(value))) stats[label] = Number(value);
   return {
     user: {
       handle: username,
-      name: row.fullName || username,
-      avatar: row.profilePicUrlHD || row.profilePicUrl || row.ownerProfilePicUrl || "",
-      bio: row.biography || "",
-      verified: !!row.verified,
-      priv: !!row.private,
-      stats: {
-        Pengikut: Number(row.followersCount || 0),
-        Mengikuti: Number(row.followsCount || 0),
-        Postingan: Number(row.postsCount || 0),
-      },
+      name: row.fullName || row.full_name || username,
+      avatar: row.profilePicUrlHD || row.profilePicUrlHd || row.profilePicUrl || row.profilePic || row.ownerProfilePicUrl || "",
+      bio: row.biography || row.bio || "",
+      verified: !!(row.isVerified ?? row.verified),
+      priv: !!(row.isPrivate ?? row.private),
+      stats,
     },
     posts: latest.map((post) => ({
-      cover: post.displayUrl || post.thumbnailUrl || (Array.isArray(post.images) ? post.images[0] : "") || "",
+      cover: post.displayUrl || post.thumbnailUrl || post.coverUrl || post.imageUrl || post.cover || post.picture || (Array.isArray(post.images) ? post.images[0] : "") || "",
       title: post.caption || post.text || "",
-      url: post.url || (post.shortCode ? `https://www.instagram.com/p/${post.shortCode}/` : ""),
-      time: post.timestamp ? Math.floor(new Date(post.timestamp).getTime() / 1000) : null,
+      url: post.url || post.permalink || (post.shortCode ? `https://www.instagram.com/p/${post.shortCode}/` : ""),
+      time: post.timestamp || post.takenAt || post.postedAt ? Math.floor(new Date(post.timestamp || post.takenAt || post.postedAt).getTime() / 1000) : null,
     })).filter((post) => post.url),
   };
+}
+function apifyProfileStart(username) {
+  return apifyStart(APIFY_PROFILE_ACTOR, {
+    usernames: [username],
+    includeContacts: false,
+    includeAbout: false,
+    includeRecentPosts: true,
+    includeLatestPosts: true,
+    includeRelated: false,
+  });
+}
+function apifyStoryStart(username, mode) {
+  const isHighlights = mode === "highlights";
+  return apifyStart(APIFY_STORY_ACTOR, {
+    usernames: [username],
+    includeStories: !isHighlights,
+    includeHighlights: isHighlights,
+    maxHighlightsPerUser: isHighlights ? 10 : 0,
+    // Hard cap to keep one accidental search from creating an unlimited bill.
+    maxItems: 100,
+    statusRows: true,
+    // Keep media on provider CDN; permanent file saving is a separate paid add-on.
+    saveMedia: false,
+  });
 }
 function apifyMediaShape(rows) {
   const row = (rows || []).find((item) => item && (item.videoUrl || item.displayUrl || item.url || item.images || item.childPosts));
@@ -308,15 +336,45 @@ async function storyPoll(runId, datasetId) {
   const result = await apifyReadRows(runId, datasetId);
   if (result.pending) return { pending: true, run: runId, ds: datasetId };
   const items = result.rows
-    .filter((row) => !row.source || row.source === "story")
+    .filter((row) => !row.source || String(row.source).toLowerCase() === "story")
     .map((row) => ({
       type: String(row.mediaType || "").toLowerCase() === "video" ? "video" : "image",
-      url: row.videoUrl || row.imageUrl || row.mediaUrl || row.displayUrl || "",
-      cover: row.thumbnailUrl || row.imageUrl || row.coverUrl || null,
+      url: row.savedFileUrl || row.downloadUrl || row.videoUrl || row.imageUrl || row.mediaUrl || row.url || row.displayUrl || "",
+      cover: row.thumbnailUrl || row.imageUrl || row.highlightCoverUrl || row.coverUrl || null,
+      time: row.postedAt || row.takenAt || row.timestamp || null,
     }))
     .filter((item) => item.url);
-  if (!items.length) throw new Error("Tidak ada story aktif pada akun publik ini. Story yang sudah lewat 24 jam tidak akan tampil.");
-  return { items };
+  if (!items.length) {
+    const status = result.rows.find((row) => row && row.status)?.status;
+    if (status === "private") throw new Error("Akun Instagram ini privat. Roti hanya menampilkan konten yang dapat diakses secara publik.");
+    if (status === "not_found") throw new Error("Username Instagram tidak ditemukan.");
+    if (status === "failed") throw new Error("Penyedia tidak berhasil membaca akun ini. Coba lagi nanti.");
+    throw new Error("Tidak ada Story aktif pada akun publik ini. Story yang sudah lewat 24 jam tidak akan tampil.");
+  }
+  return { items, source: "Apify" };
+}
+async function highlightsPoll(runId, datasetId) {
+  const result = await apifyReadRows(runId, datasetId);
+  if (result.pending) return { pending: true, run: runId, ds: datasetId };
+  const groups = new Map();
+  for (const row of result.rows) {
+    if (row.source && String(row.source).toLowerCase() !== "highlight") continue;
+    const id = String(row.highlightId || row.highlightTitle || "sorotan");
+    const title = row.highlightTitle || "Sorotan";
+    if (!groups.has(id)) groups.set(id, { id, title, cover: row.highlightCoverUrl || row.coverUrl || null, items: [] });
+    const type = String(row.mediaType || "").toLowerCase() === "video" ? "video" : "image";
+    const url = row.savedFileUrl || row.downloadUrl || row.videoUrl || row.imageUrl || row.mediaUrl || row.url || row.displayUrl || "";
+    if (url) groups.get(id).items.push({ type, url, cover: row.thumbnailUrl || row.imageUrl || null, time: row.postedAt || row.takenAt || row.timestamp || null });
+  }
+  const data = Array.from(groups.values()).filter((group) => group.items.length);
+  if (!data.length) {
+    const status = result.rows.find((row) => row && row.status)?.status;
+    if (status === "private") throw new Error("Akun Instagram ini privat. Sorotan hanya tersedia untuk konten publik.");
+    if (status === "not_found") throw new Error("Username Instagram tidak ditemukan.");
+    if (status === "failed") throw new Error("Penyedia tidak berhasil membaca Sorotan akun ini. Coba lagi nanti.");
+    throw new Error("Belum ada Sorotan publik yang dapat ditampilkan dari akun ini.");
+  }
+  return { groups: data, source: "Apify" };
 }
 async function profilePoll(runId, datasetId) {
   const result = await apifyReadRows(runId, datasetId);
@@ -532,10 +590,18 @@ async function video(q, mp3) {
   return out;
 }
 
-async function profile(platform, u) {
+async function profile(platform, u, provider = "auto") {
   u = handleOf(u);
   if (!u) throw new Error("Isi username dulu");
   if (platform === "instagram" && !/^[\w.]{1,30}$/.test(u)) throw new Error("Username Instagram tidak valid.");
+  if (platform === "instagram" && provider === "apify") {
+    if (!process.env.APIFY_TOKEN) throw new Error("Penyedia Apify dipilih, tetapi APIFY_TOKEN belum dipasang di Environment Variables Netlify.");
+    return apifyProfileStart(u);
+  }
+  if (platform === "instagram" && provider === "instagrapi") {
+    if (!process.env.INSTAGRAPI_API_URL || !process.env.INSTAGRAPI_API_KEY) throw new Error("Layanan Instagrapi belum dikonfigurasi di server Roti Manis.");
+    return instagrapiRequest("profile", { username: u });
+  }
   if (platform === "tiktok") {
     try {
       const [i, p] = await Promise.all([tikwm("/user/info?unique_id=" + encodeURIComponent(u)), tikwm("/user/posts?count=18&cursor=0&unique_id=" + encodeURIComponent(u)).catch(() => ({}))]);
@@ -572,22 +638,11 @@ async function profile(platform, u) {
   // In that case, do not immediately send more anonymous requests to Instagram
   // or legacy mirrors: use the configured independent provider first.
   // APIFY_TOKEN is read only on the server and is never exposed to the browser.
-  if (!publicResult && publicError && /429|rate limit|too many requests/i.test(String(publicError.message || "")) && process.env.APIFY_TOKEN) {
-    try {
-      return await apifyStart(APIFY_IG_ACTOR, {
-        directUrls: [`https://www.instagram.com/${u}/`],
-        resultsType: "details",
-        resultsLimit: 18
-      });
-    } catch (e) {
-      console.warn("Apify fallback setelah Instagram 429:", e.message);
-    }
-  }
-
   const hasInstaService = !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY);
-  // An authenticated adapter may be used only with a session/account the site owner controls.
+  // Auto/free mode never silently invokes a separately hosted or paid provider.
+  // Authenticated adapters are used only when the user explicitly selects them.
   let serviceError = null;
-  if (hasInstaService && (!publicResult || publicResult.user.priv)) {
+  if (provider === "instagrapi" && hasInstaService && (!publicResult || publicResult.user.priv)) {
     try { return await instagrapiRequest('profile', { username: u }); }
     catch (e) { serviceError = e; }
   }
@@ -603,18 +658,10 @@ async function profile(platform, u) {
       try { const b = await bibliogramProfile(u); if (b.posts.length) publicResult.posts = b.posts; }
       catch (e) { console.warn("Bibliogram profil:", e.message); }
     }
-    if (!publicResult.posts.length && !publicResult.user.priv && process.env.APIFY_TOKEN) {
-      try { return await apifyStart(APIFY_IG_ACTOR, { directUrls: [`https://www.instagram.com/${u}/`], resultsType: "details", resultsLimit: 18 }); }
-      catch (e) { console.warn("Apify profil:", e.message); }
-    }
     return publicResult;
   }
   try { return await bibliogramProfile(u); }
   catch (e) { console.warn("Bibliogram profil:", e.message); }
-  if (process.env.APIFY_TOKEN) {
-    try { return await apifyStart(APIFY_IG_ACTOR, { directUrls: [`https://www.instagram.com/${u}/`], resultsType: "details", resultsLimit: 18 }); }
-    catch (e) { console.warn("Apify profil Instagram:", e.message); }
-  }
   // Do not fabricate follower counts or post data when Instagram blocks access.
   // Return a useful official-profile link fallback so the menu still opens IG.
   return {
@@ -639,7 +686,7 @@ async function ttStories(u) {
   }
   return items;
 }
-async function story(platform, input) {
+async function story(platform, input, provider = "auto") {
   const raw = String(input || "").trim();
   if (platform === "tiktok") {
     const directStory = (() => {
@@ -682,6 +729,14 @@ async function story(platform, input) {
   const u = handleOf(raw);
   if (!u) throw new Error("Isi username dulu");
   if (!/^[\w.]{1,30}$/.test(u)) throw new Error("Username Instagram tidak valid.");
+  if (provider === "apify") {
+    if (!process.env.APIFY_TOKEN) throw new Error("Penyedia Apify dipilih, tetapi APIFY_TOKEN belum dipasang di Environment Variables Netlify.");
+    return apifyStoryStart(u, "story");
+  }
+  if (provider === "instagrapi") {
+    if (!process.env.INSTAGRAPI_API_URL || !process.env.INSTAGRAPI_API_KEY) throw new Error("Layanan Instagrapi belum dikonfigurasi di server Roti Manis.");
+    return instagrapiRequest("stories", { username: u });
+  }
   const errors = [];
   // Best-effort public Story extraction through the yt-dlp binary bundled at
   // Netlify build time. This needs no additional key or Instagram login.
@@ -697,18 +752,30 @@ async function story(platform, input) {
   }
   // Optional providers remain available for an operator who has authorized
   // credentials. They are not required for the GitHub-only build.
-  if (process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY) {
-    try { return await instagrapiRequest("stories", { username: u }); }
-    catch (e) { errors.push("Instagrapi: " + e.message); }
-  }
-  if (process.env.APIFY_TOKEN) {
-    try { return await apifyStart(APIFY_STORY_ACTOR, { usernames: [u], includeStories: true, includeHighlights: false, maxStoriesPerAccount: 100 }); }
-    catch (e) { errors.push("Apify: " + e.message); }
-  }
+  // Free/auto mode stays on best-effort public sources only.
+  // Paid or separately hosted providers run only after explicit selection above.
   return {
     unavailable: true,
     note: "Story Instagram belum dapat diambil oleh mesin yang aktif. Instagram mungkin membatasi server (429), Story mungkin tidak tersedia, atau akun bukan publik. Roti Manis tidak akan membuka situs lain atau menampilkan hasil palsu. " + errors.join(" | "),
   };
+}
+
+
+async function highlights(platform, input, provider = "auto") {
+  if (platform !== "instagram") throw new Error("Sorotan hanya tersedia untuk Instagram.");
+  const u = handleOf(input);
+  if (!u) throw new Error("Masukkan username Instagram terlebih dahulu.");
+  if (!/^[\w.]{1,30}$/.test(u)) throw new Error("Username Instagram tidak valid.");
+  if (provider === "apify") {
+    if (!process.env.APIFY_TOKEN) throw new Error("Penyedia Apify dipilih, tetapi APIFY_TOKEN belum dipasang di Environment Variables Netlify.");
+    return apifyStoryStart(u, "highlights");
+  }
+  if (provider === "instagrapi") {
+    if (!process.env.INSTAGRAPI_API_URL || !process.env.INSTAGRAPI_API_KEY) throw new Error("Layanan Instagrapi belum dikonfigurasi di server Roti Manis.");
+    return instagrapiRequest("highlights", { username: u });
+  }
+  const errors = [];
+  throw new Error("Mode gratis belum memiliki sumber Sorotan native yang stabil. Pilih Snapgram untuk membuka viewer di panel Roti, atau pilih penyedia berizin yang sudah dikonfigurasi. Tidak ada biaya provider yang dijalankan otomatis.");
 }
 
 async function dl(u, name) {
@@ -762,14 +829,31 @@ exports.handler = async (event) => {
   const p = event.queryStringParameters || {};
   try {
     if (p.a === "video") return p.q ? json(200, await video(p.q.trim(), p.mp3 === "1")) : fail("Tempel link dulu");
-    if (p.a === "profile") return json(200, await profile(p.p, p.q));
-    if (p.a === "story") return json(200, await story(p.p, p.q));
+    if (p.a === "profile") return json(200, await profile(p.p, p.q, p.provider || "auto"));
+    if (p.a === "story") return json(200, await story(p.p, p.q, p.provider || "auto"));
+    if (p.a === "highlights") return json(200, await highlights(p.p, p.q, p.provider || "auto"));
     if (p.a === "storyp") return json(200, await storyPoll(p.run, p.ds));
+    if (p.a === "highlightsp") return json(200, await highlightsPoll(p.run, p.ds));
     if (p.a === "profilep") return json(200, await profilePoll(p.run, p.ds));
     if (p.a === "mediap") return json(200, await mediaPoll(p.run, p.ds));
     if (p.a === "igembed") return json(200, await instagramOembed(p.q));
     if (p.a === "dl") return await dl(p.u, p.n);
     if (p.a === "rss") return await rss(p.q, (event.headers || {}).host);
+    if (p.a === "igproviders") return json(200, {
+      providers: {
+        auto: true,
+        apify: !!process.env.APIFY_TOKEN,
+        instagrapi: !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY),
+        snapgram: true,
+        storiesig: false,
+        anonyig: false
+      },
+      notes: {
+        storiesig: "Memerlukan kontrak REST atau alur OAuth resmi dari penyedia.",
+        anonyig: "Memerlukan koneksi MCP/OAuth dari penyedia.",
+        snapgram: "Viewer halaman; bukan data JSON native."
+      }
+    });
     if (p.a === "ping") return json(200, {
       ok: true,
       versi: VERSI,

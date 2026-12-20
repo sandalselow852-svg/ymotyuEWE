@@ -106,6 +106,8 @@ Cara pemasangan dibuat otomatis:
 
 - **TikTok Download:** video publik, audio jika tersedia, dan foto/slideshow publik. Mesin yt-dlp dicoba lebih dahulu; TikWM menjadi fallback.
 - **TikTok Profil:** TikWM menjadi jalur pertama; yt-dlp mencoba daftar video publik jika TikWM gagal.
+  Kartu postingan profil menyediakan dua aksi terpisah: **Buka postingan** untuk melihat video/foto carousel di dalam Roti, dan **Download** untuk menampilkan pilihan unduhan. Penampil carousel mendukung navigasi antar-media serta unduhan per foto/video; tombol Buka postingan tidak mengarah keluar ke situs TikTok.
+  Kartu postingan di profil menyediakan dua aksi terpisah: **Buka postingan** untuk menampilkan video/foto carousel di dalam Roti, dan **Download** untuk menampilkan file yang tersedia. Penampil carousel mendukung navigasi antar-media serta unduhan per foto/video; tombol Buka postingan tidak mengarah keluar ke situs TikTok.
 - **Instagram Download:** post, Reel, dan carousel publik. yt-dlp dicoba lebih dahulu, kemudian backend Instagram lama dan fallback lain.
 - **Lainnya:** yt-dlp diaktifkan untuk domain publik yang diizinkan seperti YouTube, Facebook, Vimeo, Dailymotion, Reddit, Twitch, SoundCloud, Mixcloud, Bandcamp, Bilibili, Rumble, Odysee, Archive.org, Tumblr, Flickr, Imgur, Giphy, Kick, Likee, Kwai, Weibo, MediaFire, TED, dan Loom. CDN media yang dikembalikan extractor juga diperiksa melalui allowlist sebelum dipakai tombol Download.
 
@@ -122,7 +124,7 @@ Ini adalah embed halaman web, bukan integrasi API. JavaScript Roti tidak dapat m
 ## 6. Fitur yang masih memiliki dependensi eksternal
 
 - **Story Instagram:** menu Story memuat halaman penampil Snapgram yang sama dengan tujuan iframe pada HTML KBK, langsung di area hasil Roti Manis. Halaman pembungkus KBK tidak ditampilkan. Ini adalah embed pihak ketiga, bukan API yang mengembalikan item Story ke komponen Roti.
-- **Profil Instagram:** mencoba endpoint publik, Bibliogram, dan Apify jika token dipasang. Jika Instagram membalas 429 dan tidak ada penyedia aktif, status ditampilkan di Roti Manis tanpa tautan keluar.
+- **Profil Instagram:** mode otomatis mencoba endpoint publik dan Bibliogram. Apify/server eksternal tidak dipanggil otomatis; pilih provider tersebut secara manual bila memang ingin menggunakannya.
 - **Story TikTok:** TikWM dicoba lebih dahulu; jika kosong, service pendamping Render menjalankan `tt-dlp` open-source. Link Story langsung juga didukung. Pencarian Story aktif berdasarkan username mungkin memerlukan cookie TikTok yang sah (`TIKTOK_COOKIES_B64`); Story yang sudah kedaluwarsa tidak dapat dipulihkan.
 - **X/Twitter dan Pinterest:** pengambilan media publik melalui endpoint yang ada, tergantung perubahan platform.
 - **Pantau:** menyimpan daftar akun di browser pengguna (`localStorage`) dan membandingkan data publik ketika tombol Cek digunakan.

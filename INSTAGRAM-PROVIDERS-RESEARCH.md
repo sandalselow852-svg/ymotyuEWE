@@ -58,3 +58,16 @@ Tanpa API yang terdokumentasi atau otorisasi/kunci dari penyedia, server Netlify
 `KBK-Instagram-Story-Viewer.html` berisi halaman pencarian dan sebuah iframe ke Snapgram. Fungsi `fetchStories()` membentuk URL Snapgram dengan `?username=...` lalu menetapkan `iframe.src`; tidak ada API atau extractor di file KBK. Penelusuran web menemukan halaman Snapgram terpisah untuk Profil, Story, dan Sorotan. Roti sekarang memuat halaman-halaman tersebut secara langsung di dalam panel hasil, menggunakan username dari kolom Roti.
 
 Karena same-origin policy, JavaScript Roti tidak dapat membaca DOM/hasil iframe Snapgram lintas-domain tanpa dukungan eksplisit dari Snapgram, seperti API atau `postMessage`. Jika Snapgram menolak penyematan iframe, browser tidak dapat dipaksa menampilkannya di dalam Roti. Parameter `?username=` telah dipakai oleh HTML KBK untuk Story; pengisian otomatis pada jalur Profil dan Sorotan tetap harus diuji langsung setelah deployment.
+
+
+## Catatan pilihan provider dan biaya — pembaruan 21 Desember 2026
+
+- Mode `auto` di UI sekarang berarti **gratis/best-effort**: mencoba sumber publik yang ada, tidak memanggil Apify atau service Instagrapi sebagai fallback otomatis. Ini menghindari tagihan provider yang tidak disadari.
+- Apify hanya berjalan jika pengguna memilih `Apify API` secara eksplisit dan `APIFY_TOKEN` tersedia di environment server. Tarif actor berubah-ubah; cek halaman harga sebelum menjalankan.
+- Instagrapi hanya berjalan jika dipilih eksplisit dan service milik operator telah dikonfigurasi. Biaya Render/hosting dan pengelolaan sesi tetap mungkin berlaku.
+- Snapgram tetap pilihan viewer tertanam saja. Hasilnya tidak dapat dibaca Roti dari iframe lintas-domain.
+- StoriesIG MCP memerlukan OAuth; sumber yang ditemukan mencantumkan 50 request trial lalu paket berbayar. AnonyIG MCP menawarkan profil, post, Story, Highlights dan data publik, tetapi akses perlu disambungkan/diotorisasi dengan penyedianya. Keduanya tidak dapat dianggap sebagai API gratis tanpa batas.
+- FastDL/Apify downloader berorientasi pada URL media; bukan pengganti pencarian profil username secara umum.
+- Meta Graph API bukan solusi gratis untuk mencari semua akun publik: dokumentasi menyatakan API berfokus pada akun profesional yang mengotorisasi aplikasi, dengan batasan untuk akun konsumen.
+
+Sumber terkini: [StoriesIG MCP](https://storiesig.info/en/mcp/), [AnonyIG MCP](https://anonyig.com/en/mcp/), [Meta Instagram API overview](https://www.postman.com/meta/instagram/documentation/6yqw8pt/instagram-api).

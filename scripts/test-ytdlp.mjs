@@ -219,6 +219,131 @@ try {
     if (savedIGEnv.serviceKey === undefined) delete process.env.INSTAGRAPI_API_KEY; else process.env.INSTAGRAPI_API_KEY = savedIGEnv.serviceKey;
   }
 
+  // Native Instagram provider integration: profile, active Story, and Highlights
+  // all return structured JSON via Apify; credentials stay in the server.
+  const fetchBeforeApify = globalThis.fetch;
+  const savedApifyToken = process.env.APIFY_TOKEN;
+  try {
+    process.env.APIFY_TOKEN = 'test-apify-token-never-ship';
+    const calls = [];
+    const actorRuns = {
+      'profile-run-12345': { status: 'SUCCEEDED' },
+      'story-run-12345': { status: 'SUCCEEDED' },
+      'highlight-run-12345': { status: 'SUCCEEDED' }
+    };
+    globalThis.fetch = async (url, options = {}) => {
+      const value = String(url);
+      calls.push({ url: value, headers: options.headers || {}, method: options.method || 'GET', body: options.body || '' });
+      if (value.includes('/acts/instagram-data-api~instagram-profile-scraper/runs?waitForFinish=0')) {
+        return new Response(JSON.stringify({ data: { id: 'profile-run-12345', defaultDatasetId: 'profile-dataset-12345' } }), { status: 201 });
+      }
+      if (value.includes('/acts/first-penguin~instagram-stories-downloader/runs?waitForFinish=0')) {
+        const isHighlights = String(options.body || '').includes('"includeHighlights":true');
+        return new Response(JSON.stringify({ data: {
+          id: isHighlights ? 'highlight-run-12345' : 'story-run-12345',
+          defaultDatasetId: isHighlights ? 'highlight-dataset-12345' : 'story-dataset-12345'
+        } }), { status: 201 });
+      }
+      const runMatch = value.match(/\/actor-runs\/([^?]+)/);
+      if (runMatch && actorRuns[decodeURIComponent(runMatch[1])]) {
+        return new Response(JSON.stringify({ data: actorRuns[decodeURIComponent(runMatch[1])] }), { status: 200 });
+      }
+      if (value.includes('/datasets/profile-dataset-12345/items')) {
+        return new Response(JSON.stringify([{
+          username: 'sample_creator', fullName: 'Sample Creator', followers: 1234,
+          following: 321, posts: 45, biography: 'Public profile',
+          profilePicUrl: 'https://scontent.cdninstagram.com/avatar.jpg',
+          isVerified: false, isPrivate: false, latestPosts: [{
+            url: 'https://www.instagram.com/p/TEST123/', caption: 'A recent post',
+            imageUrl: 'https://scontent.cdninstagram.com/post.jpg', postedAt: '2026-12-20T10:00:00Z'
+          }] 
+        }]), { status: 200 });
+      }
+      if (value.includes('/datasets/story-dataset-12345/items')) {
+        return new Response(JSON.stringify([{
+          username: 'sample_creator', source: 'story', mediaType: 'video',
+          videoUrl: 'https://scontent.cdninstagram.com/story.mp4',
+          imageUrl: 'https://scontent.cdninstagram.com/story.jpg',
+          postedAt: '2026-12-21T00:00:00Z'
+        }]), { status: 200 });
+      }
+      if (value.includes('/datasets/highlight-dataset-12345/items')) {
+        return new Response(JSON.stringify([{
+          username: 'sample_creator', source: 'highlight', highlightId: 'hl-1',
+          highlightTitle: 'Travel', highlightCoverUrl: 'https://scontent.cdninstagram.com/hl-cover.jpg',
+          mediaType: 'image', url: 'https://www.instagram.com/stories/highlights/1/',
+          imageUrl: 'https://scontent.cdninstagram.com/hl1.jpg',
+          postedAt: '2026-12-21T00:00:00Z'
+        }]), { status: 200 });
+      }
+      throw new Error('Unexpected Apify fixture request: ' + value);
+    };
+
+    let response = await api.handler({ queryStringParameters: {
+      a: 'profile', p: 'instagram', q: 'sample_creator', provider: 'apify'
+    }, headers: {} });
+    let body = JSON.parse(response.body);
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.pending, true);
+    assert.equal(body.run, 'profile-run-12345');
+    const profileStart = calls.find((call) => call.url.includes('/acts/instagram-data-api~instagram-profile-scraper/runs?waitForFinish=0'));
+    assert.equal(JSON.parse(profileStart.body).includeLatestPosts, true);
+    assert.equal(JSON.parse(profileStart.body).includeRecentPosts, true);
+    response = await api.handler({ queryStringParameters: {
+      a: 'profilep', run: body.run, ds: body.ds
+    }, headers: {} });
+    body = JSON.parse(response.body);
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.user.handle, 'sample_creator');
+    assert.equal(body.user.name, 'Sample Creator');
+    assert.equal(body.user.stats.Pengikut, 1234);
+    assert.equal(body.posts[0].url, 'https://www.instagram.com/p/TEST123/');
+    assert.equal(body.posts[0].cover, 'https://scontent.cdninstagram.com/post.jpg');
+
+    response = await api.handler({ queryStringParameters: {
+      a: 'story', p: 'instagram', q: '@sample_creator', provider: 'apify'
+    }, headers: {} });
+    body = JSON.parse(response.body);
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.pending, true);
+    const storyStart = calls.find((call) => call.url.includes('/acts/first-penguin~instagram-stories-downloader/runs?waitForFinish=0') && !String(call.body).includes('\"includeHighlights\":true'));
+    assert.equal(JSON.parse(storyStart.body).saveMedia, false);
+    assert.equal(JSON.parse(storyStart.body).maxItems, 100);
+    response = await api.handler({ queryStringParameters: {
+      a: 'storyp', run: body.run, ds: body.ds
+    }, headers: {} });
+    body = JSON.parse(response.body);
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.items[0].type, 'video');
+    assert.match(body.items[0].url, /story\.mp4$/);
+    assert.equal(body.source, 'Apify');
+
+    response = await api.handler({ queryStringParameters: {
+      a: 'highlights', p: 'instagram', q: 'sample_creator', provider: 'apify'
+    }, headers: {} });
+    body = JSON.parse(response.body);
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.pending, true);
+    const highlightsStart = calls.find((call) => call.url.includes('/acts/first-penguin~instagram-stories-downloader/runs?waitForFinish=0') && String(call.body).includes('\"includeHighlights\":true'));
+    assert.equal(JSON.parse(highlightsStart.body).saveMedia, false);
+    assert.equal(JSON.parse(highlightsStart.body).maxHighlightsPerUser, 10);
+    response = await api.handler({ queryStringParameters: {
+      a: 'highlightsp', run: body.run, ds: body.ds
+    }, headers: {} });
+    body = JSON.parse(response.body);
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.groups[0].title, 'Travel');
+    assert.equal(body.groups[0].items[0].type, 'image');
+
+    assert.ok(calls.length >= 9);
+    assert.ok(calls.every((call) => call.headers.authorization === 'Bearer test-apify-token-never-ship'));
+    assert.ok(calls.every((call) => !call.url.includes('test-apify-token-never-ship')));
+  } finally {
+    globalThis.fetch = fetchBeforeApify;
+    if (savedApifyToken === undefined) delete process.env.APIFY_TOKEN;
+    else process.env.APIFY_TOKEN = savedApifyToken;
+  }
+
   // Host parsing must reject look-alike domains before invoking the extractor.
   const lookalike = await api.handler({ queryStringParameters: {
     a: 'video', q: 'https://instagram.com.attacker.invalid/reel/ABC123/'
@@ -230,4 +355,4 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
-console.log('Roti Manis backend tests: 30+ assertions passed (yt-dlp adapter, tokenless Instagram oEmbed fallback, 429 handling, profile/story fallback, platform routing, safe media downloads).');
+console.log('Roti Manis backend tests: 30+ assertions passed (yt-dlp adapter, tokenless Instagram oEmbed fallback, 429 handling, profile/story fallback, Apify native profile/story/highlights, platform routing, safe media downloads).');
