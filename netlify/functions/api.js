@@ -5,7 +5,7 @@ const ytdlp = require("./ytdlp");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const json = (code, obj) => ({ statusCode: code, headers: { "content-type": "application/json", "cache-control": "no-store" }, body: JSON.stringify(obj) });
 const fail = (msg, code = 400) => json(code, { error: msg });
-const VERSI = "2026-12-21q-roti-smart-instagram-engine";
+const VERSI = "2026-12-21r-roti-instagram-native-ui-fix";
 function isHostOrSubdomain(host, roots) {
   const value = String(host || '').toLowerCase().replace(/\.$/, '');
   return roots.some((root) => value === root || value.endsWith('.' + root));

@@ -1,27 +1,21 @@
 # Roti Manis — versi perbaikan deploy dan layanan
 
-## Pencarian Instagram — Ultimate Profile Hunter
+## Pencarian Instagram — hasil native di Roti
 
-Antarmuka Instagram Profil, Story, dan Sorotan memakai satu alur **Ultimate Profile Hunter** yang mengikuti HTML yang diberikan: setelah username divalidasi, Roti menampilkan empat tautan tujuan di dalam halaman Roti:
+Pencarian Instagram di antarmuka utama kembali menggunakan backend Roti. Menu **Instagram → Profil** memanggil endpoint profil dan hanya menampilkan nama, avatar, bio, statistik, serta postingan setelah backend menerima data nyata. Profil tidak dianggap berhasil hanya karena username sudah diketik.
 
-1. Profil Instagram langsung.
-2. ExpertSaver Story.
-3. SnapSave Instagram Story.
-4. StorySaver profile.
+Alur profil publik mencoba endpoint profil publik Instagram. Bila sumber menolak dengan HTTP 429, Roti berhenti mencoba agar tidak memperpanjang pembatasan. Untuk kegagalan lain, Roti mencoba Bibliogram lalu yt-dlp sebagai best-effort. Instagram dapat meminta login atau mengubah endpoint; bila semua sumber gagal Roti menampilkan alasan kegagalan dan tidak membuat data palsu.
 
-**Dropdown/pilihan mesin pencarian sudah dihapus.** Pengguna cukup memilih Instagram → Profil/Story/Sorotan, mengetik username, lalu membuka layanan yang diinginkan. Username dimasukkan ke URL tujuan yang sesuai. Tidak ada klaim bahwa Roti mengekstrak data atau melewati Cloudflare.
+Menu **Story** memanggil endpoint Story Roti dan menampilkan media yang benar-benar dikembalikan sumber. Menu **Sorotan** hanya menampilkan media native bila penyedia yang sah dan telah dikonfigurasi mengembalikan data; mode gratis tanpa penyedia tersebut akan menampilkan pesan bahwa sumber native belum tersedia. Tidak ada dropdown pilihan mesin di halaman.
 
-Penting: HTML asal hanya membuat tautan setelah jeda waktu; ia bukan API dan tidak mengembalikan foto, story, sorotan, atau metadata ke Roti. Saat sebuah layanan dibuka, situs tujuan yang memproses username dan menampilkan hasilnya. Beberapa situs mungkin meminta input ulang, tidak mendukung URL langsung, atau sedang tidak tersedia. Akun privat dan Close Friends tetap tidak dapat diakses.
-
-Fitur unduh TikTok/Instagram, tampilan TikTok, pemantauan akun, dan fungsi lain tetap dipertahankan. Pencarian Profil/Story/Sorotan Instagram melalui antarmuka utama sekarang menggunakan Hunter, bukan pemilih provider lama.
+HTML Ultimate Profile Hunter sebelumnya hanya membuat tautan eksternal dan menjadi penyebab profil tidak muncul di Roti. Modul link-only tersebut sudah dilepas dari alur pencarian utama. Download TikTok/Instagram, tampilan TikTok, pemantauan akun, dan fungsi lain tetap dipertahankan.
 
 ## 1. Struktur proyek
 
 ```text
 roti-manis/
 ├── public/
-│   ├── index.html                 # halaman web utama
-│   └── ig-story-engine.js         # adapter pencarian Story internal (tanpa UI KBK)
+│   └── index.html                 # halaman web utama
 ├── netlify/
 │   └── functions/
 │       ├── api.js                 # backend API
@@ -30,7 +24,8 @@ roti-manis/
 ├── scripts/
 │   ├── install-ytdlp.mjs          # download + verifikasi checksum dari GitHub
 │   ├── test-ytdlp.mjs             # tes adapter dan Netlify Function
-│   └── test-ig-engine.mjs         # tes adapter pencarian Instagram internal
+│   ├── test-tiktok-profile-ui.mjs # tes tindakan profil/posting TikTok
+│   └── test-instagram-native-ui.mjs # tes pencarian Instagram native
 ├── instagrapi-service/            # adapter Instagram + TikTok Story (Docker/Python)
 ├── render.yaml                    # deploy otomatis dua service pendamping
 ├── netlify.toml                   # konfigurasi build Netlify
@@ -111,28 +106,23 @@ Rilis yang dipin: `2026.12.12` · asset: `yt-dlp_linux` · SHA-256: `57fb976d662
 
 **Batas yang perlu dipahami:** ini bukan API resmi Instagram/TikTok. Instagram/TikTok dapat meminta login, membatasi IP Netlify, mengubah halaman, menurunkan URL media, atau menolak akun privat. Download bisa gagal untuk konten privat, terhapus, age-gated, region-locked, atau yang hanya bisa diakses setelah login. Jika build tidak dapat mengunduh binary dari GitHub, build log akan menunjukkan error dan perlu diulang ketika GitHub dapat diakses.
 
-## 5. Pencarian Instagram — Ultimate Profile Hunter
+## 5. Pencarian Instagram native
 
-Pilih Instagram lalu Profil, Story, atau Sorotan. Masukkan username (`@nama`) atau link profil. Roti memvalidasi username dan menampilkan empat kartu tautan di halaman Roti:
+Pilih Instagram → Profil, Story, atau Sorotan, masukkan username publik, lalu tekan Cari. UI mengirim permintaan ke fungsi backend Roti dan menunggu respons JSON. Hasil profil (avatar, nama, bio, statistik, serta postingan) dan media Story/Sorotan ditampilkan di halaman Roti, bukan dengan membuka empat situs eksternal.
 
-- Instagram langsung.
-- ExpertSaver Story.
-- SnapSave Instagram Story.
-- StorySaver profile.
+Backend Profil mode gratis mencoba endpoint profil publik Instagram. Jika Instagram mengembalikan HTTP 429, Roti berhenti mencoba agar tidak memperpanjang pembatasan. Untuk kegagalan lain, Roti mencoba Bibliogram lalu yt-dlp. Ini adalah best-effort, bukan API resmi atau jaminan keberhasilan. Permintaan login, akun privat, konten yang sudah hilang, dan perubahan platform dapat membuat hasil tidak tersedia. UI menampilkan pesan gagal yang jujur; tidak mengarang angka pengikut atau postingan.
 
-Tidak ada dropdown Mesin pencarian Instagram. Semua empat tujuan dibuat otomatis dalam satu hasil; pengguna tidak perlu memilih mesin lebih dahulu.
-
-HTML yang menjadi dasar fitur ini hanya membuat tautan. Ia bukan extractor/API, tidak mengumpulkan hasil halaman lain kembali ke Roti, dan tidak melakukan bypass Cloudflare. Setelah tombol layanan dipilih, situs pihak ketiga yang memproses username. Situs dapat meminta input ulang atau menolak permintaan. Akun privat dan Close Friends tidak diakses.
+Story Instagram menggunakan ekstraksi yt-dlp best-effort bila binary tersedia. Sorotan memerlukan penyedia yang benar-benar memiliki endpoint dan kredensial yang sah (misalnya Apify atau layanan Instagrapi yang dikonfigurasi). Tanpa sumber tersebut, Roti menyatakan Sorotan native belum tersedia. Tidak ada dropdown pemilih mesin pada UI.
 
 ## 6. Instagram Download dan pemantauan
 
-Download post/Reel/carousel Instagram tetap memakai alur backend yang sudah ada. Menu Pantau juga tetap memakai pembacaan profil publik best-effort. Keduanya tidak ditentukan oleh Hunter dan tidak memunculkan pemilih provider.
+Download post/Reel/carousel Instagram tetap memakai alur backend yang sudah ada. Menu Pantau juga tetap memakai pembacaan profil publik best-effort. Keduanya terpisah dari pencarian profil/story/sorotan.
 
 ## 7. Catatan integrasi lama
 
-Kode backend masih menyimpan beberapa adapter Instagram opsional lama (misalnya Apify/Instagrapi) untuk kompatibilitas dan proses tertentu. Alur Profil/Story/Sorotan utama pada antarmuka ini tidak memanggil adapter tersebut; ia menggunakan Ultimate Profile Hunter. Token provider tidak diperlukan untuk memakai Hunter. Jangan memasukkan token ke file publik.
+Kode backend masih menyimpan adapter opsional (misalnya Apify/Instagrapi) untuk integrasi yang dikonfigurasi secara sadar. Mode gratis otomatis tidak menjalankan provider berbayar secara diam-diam. Token provider harus disimpan di Environment Variables Netlify, bukan di file publik.
 
-Pemeriksaan lokal tidak menjamin bahwa empat situs eksternal selalu tersedia. Coba dari domain Netlify setelah deploy dan perhatikan bahwa masing-masing situs dapat mengubah format URL atau kebijakannya.
+Pemeriksaan lokal tidak menjamin Instagram akan selalu mengizinkan permintaan dari IP Netlify. Coba dari domain Netlify setelah deploy dan lihat Function logs bila permintaan gagal.
 
 ## 9. Aktifkan link platform lain (YouTube/Facebook/dll.)
 
@@ -209,7 +199,7 @@ Setelah itu deploy ulang. Instagram tetap dapat meminta verifikasi atau membloki
 | TikTok/Instagram video gagal | Platform sedang membatasi IP atau meminta autentikasi | Coba tautan publik lain; cek log Function. `APIFY_TOKEN` hanya fallback, tidak membuka akun privat |
 | `env.YTDLP` bernilai `false` | Binary tidak ikut dibundel saat build | Pastikan deploy dari GitHub, root repository benar, Build command `npm run build`, Node 22, dan build log berhasil mengunduh yt-dlp |
 | Build gagal mengunduh yt-dlp | Netlify tidak dapat mengakses GitHub atau checksum tidak cocok | Buka Build log. Jangan hapus pemeriksaan checksum; jalankan deploy ulang setelah akses GitHub pulih |
-| Instagram 429 / profil tidak tampil | Instagram membatasi IP Netlify | Untuk Profil/Story/Sorotan, Hunter hanya menyiapkan tautan layanan; bila hasil situs luar kosong, periksa langsung situs tujuan. Download post/Reel tetap mengikuti batas backend Instagram |
+| Instagram 429 / profil tidak tampil | Instagram membatasi IP Netlify | Untuk Profil, periksa pesan backend dan log Netlify Function; backend mencoba sumber publik namun dapat dibatasi Instagram. Story/Sorotan hanya tampil bila sumber yang dikonfigurasi benar-benar mengembalikan media. Download post/Reel tetap mengikuti batas backend Instagram |
 | Layanan Story/Profil tidak menemukan akun | Situs tujuan mungkin menolak URL langsung, meminta username ulang, atau sedang membatasi akses | Masukkan username pada situs tujuan sesuai instruksinya. Roti tidak bypass Cloudflare dan tidak dapat menjamin layanan pihak ketiga selalu tersedia |
 | Tidak ada Story TikTok | Endpoint TikWM/tt-dlp tidak memperoleh daftar Story aktif atau tt-dlp belum terpasang | Cek `features.tiktok_story_downloader` di `/health`; pastikan akun sedang punya Story aktif; pasang `TIKTOK_COOKIES_B64` dari sesi yang sah; link Story langsung juga bisa ditempel |
 | Link YouTube/Facebook belum didukung | `COBALT_API_URL` belum dipasang | Deploy/ gunakan instance Cobalt yang mengizinkan API access |
