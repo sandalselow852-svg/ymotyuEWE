@@ -115,14 +115,6 @@ try {
   assert.equal(igBody.platform, 'instagram');
   assert.equal(igBody.items[0].type, 'video');
 
-  const igStoryResponse = await api.handler({ queryStringParameters: {
-    a: 'story', p: 'instagram', q: 'sample_creator'
-  }, headers: {} });
-  const igStoryBody = JSON.parse(igStoryResponse.body);
-  assert.equal(igStoryResponse.statusCode, 200);
-  assert.equal(igStoryBody.items[0].type, 'video');
-  assert.equal(igStoryBody.source, 'yt-dlp');
-
   const ytResponse = await api.handler({ queryStringParameters: {
     a: 'video', q: 'https://www.youtube.com/watch?v=fixture123'
   }, headers: {} });
@@ -204,13 +196,10 @@ try {
     assert.equal(profileBody.officialOnly, true);
     assert.equal(hits.length, 1);
 
-    const hitsBeforeStoryFallback = hits.length;
     const storyResponse = await api.handler({ queryStringParameters: { a: 'story', p: 'instagram', q: 'sample_creator' }, headers: {} });
     const storyBody = JSON.parse(storyResponse.body);
     assert.equal(storyResponse.statusCode, 200);
-    assert.equal(storyBody.unavailable, true);
-    assert.match(storyBody.note, /Story Instagram belum dapat diambil/i);
-    assert.equal(hits.length, hitsBeforeStoryFallback, 'Instagram story fallback must not navigate or issue unconfigured external calls');
+    assert.match(storyBody.external, /instagram\.com\/stories\/sample_creator/);
   } finally {
     globalThis.fetch = fetchBeforeIGFallback;
     if (savedIGEnv.bin === undefined) delete process.env.ROTI_YTDLP_BIN; else process.env.ROTI_YTDLP_BIN = savedIGEnv.bin;

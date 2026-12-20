@@ -4,14 +4,6 @@
 
 # Roti Manis — versi perbaikan deploy dan layanan
 
-## 0. Catatan integrasi situs viewer Instagram pihak ketiga
-
-Daftar viewer seperti AnonyIG, InstaStoriesViewer, Snapgram, IGExport, IQSaved, PathSocial, AnonyViewer, StoriesIG, FastDL, DolphinRadar, Anonystory, InSnoop, InvizioGram, dan AnonStories tidak otomatis menyediakan API yang dapat dipanggil backend. Paket ini tidak mengikis halaman web pihak ketiga atau mengakali proteksi mereka. Riset tiap domain dan status API ada di `INSTAGRAM-PROVIDERS-RESEARCH.md`.
-
-Yang bisa berjalan tanpa kredensial tambahan tetap dicoba otomatis: yt-dlp yang dibundel di Netlify, endpoint publik yang ada, dan Meta oEmbed untuk pratinjau post publik. Story juga mencoba yt-dlp. Jika semua jalur ditolak Instagram, halaman menampilkan status di Roti Manis tanpa membuka situs lain. Itu bukan jaminan bahwa setiap profil/Story akan berhasil.
-
-Integrasi AnonyIG MCP / StoriesIG MCP atau API pihak ketiga lain membutuhkan otorisasi/key dari penyedia. Token tidak boleh dimasukkan ke source code atau di-commit ke GitHub.
-
 Paket ini mempertahankan UI, warna, susunan halaman, tombol, dan alur menu Roti Manis. Perubahan utamanya adalah memasang mesin ekstraksi open-source yt-dlp dari GitHub secara otomatis saat Netlify build, memperbaiki penghubung backend, dan menambahkan mesin yt-dlp dan fallback Instagram berbasis Meta oEmbed tanpa token. Adapter Instagrapi/Render tetap tersedia sebagai opsi, tetapi tidak dibutuhkan untuk deploy dasar Netlify.
 
 ## 1. Struktur proyek
@@ -69,7 +61,7 @@ Backend yang benar akan mengembalikan JSON dengan versi:
 ```json
 {
   "ok": true,
-  "versi": "2026-12-21n-instagram-internal-engine-pool",
+  "versi": "2026-12-20m-instagram-tokenless-oembed-github-only-fallback",
   "ig_service_url": "",
   "env": {
     "YTDLP": true,
@@ -109,8 +101,8 @@ Rilis yang dipin: `2026.12.12` · asset: `yt-dlp_linux` · SHA-256: `57fb976d662
 
 ## 5. Fitur yang masih memiliki dependensi eksternal
 
-- **Story Instagram:** mencoba yt-dlp yang dibundel tanpa kunci tambahan; Instagrapi/Apify tetap fallback opsional. Jika semua jalur gagal, status ditampilkan di Roti Manis tanpa membuka situs lain.
-- **Profil Instagram:** mencoba endpoint publik, Bibliogram, dan Apify jika token dipasang. Jika Instagram membalas 429 dan tidak ada penyedia aktif, status ditampilkan di Roti Manis tanpa tautan keluar.
+- **Story Instagram:** service Instagrapi/Apify tetap opsional. Tanpa service tambahan, menu Story membuka halaman Story resmi Instagram jika ekstraksi otomatis gagal.
+- **Profil Instagram:** mencoba endpoint publik dan Bibliogram. Ketika Instagram membalas 429 atau meminta login, halaman menyediakan tautan langsung ke profil resmi; Apify tetap fallback opsional.
 - **Story TikTok:** TikWM dicoba lebih dahulu; jika kosong, service pendamping Render menjalankan `tt-dlp` open-source. Link Story langsung juga didukung. Pencarian Story aktif berdasarkan username mungkin memerlukan cookie TikTok yang sah (`TIKTOK_COOKIES_B64`); Story yang sudah kedaluwarsa tidak dapat dipulihkan.
 - **X/Twitter dan Pinterest:** pengambilan media publik melalui endpoint yang ada, tergantung perubahan platform.
 - **Pantau:** menyimpan daftar akun di browser pengguna (`localStorage`) dan membandingkan data publik ketika tombol Cek digunakan.
@@ -124,8 +116,8 @@ Untuk penggunaan dasar, cukup unggah seluruh isi ZIP ke root repository GitHub y
 Urutan otomatis:
 1. Post/Reel: yt-dlp bawaan dicoba lebih dahulu, lalu jalur publik Instagram yang sudah ada.
 2. Jika ekstraksi media ditolak, backend mencoba Meta Instagram oEmbed resmi tanpa access token untuk menampilkan pratinjau postingan publik.
-3. Jika data profil tidak bisa dibaca otomatis, menu Profil menampilkan status di dalam Roti Manis tanpa mengarang statistik.
-4. Jika Story tidak bisa diambil otomatis, menu Story menampilkan status di dalam Roti Manis dan tidak membuka domain lain.
+3. Jika data profil tidak bisa dibaca otomatis, menu Profil tetap menyediakan tautan ke profil asli Instagram tanpa mengarang statistik.
+4. Jika Story tidak bisa diambil otomatis, menu Story membuka halaman Story resmi Instagram; login dapat diperlukan.
 
 **Batas penting:** oEmbed menampilkan konten, bukan memberikan URL file asli untuk unduhan. Jadi ketika Instagram membatasi ekstraksi, postingan publik dapat tetap dipratinjau, tetapi tidak selalu dapat diunduh dari Roti Manis. Profil statistik, Story anonim, akun privat, dan Close Friends tidak dijamin tersedia tanpa izin/sesi yang sah. Tidak ada rotasi akun atau proxy untuk mengakali HTTP 429.
 
@@ -230,8 +222,8 @@ Setelah itu deploy ulang. Instagram tetap dapat meminta verifikasi atau membloki
 | TikTok/Instagram video gagal | Platform sedang membatasi IP atau meminta autentikasi | Coba tautan publik lain; cek log Function. `APIFY_TOKEN` hanya fallback, tidak membuka akun privat |
 | `env.YTDLP` bernilai `false` | Binary tidak ikut dibundel saat build | Pastikan deploy dari GitHub, root repository benar, Build command `npm run build`, Node 22, dan build log berhasil mengunduh yt-dlp |
 | Build gagal mengunduh yt-dlp | Netlify tidak dapat mengakses GitHub atau checksum tidak cocok | Buka Build log. Jangan hapus pemeriksaan checksum; jalankan deploy ulang setelah akses GitHub pulih |
-| Instagram 429 / profil tidak tampil | Instagram membatasi IP Netlify | Backend berhenti mengulang endpoint yang sama; post/Reel mencoba oEmbed untuk pratinjau publik, Story mencoba yt-dlp, dan status kegagalan tetap di dalam Roti Manis |
-| Tidak ada Story Instagram | Instagram dapat membatasi akses otomatis atau tidak menyediakan Story publik | Coba lagi nanti atau gunakan penyedia API yang memberi otorisasi; Roti Manis tidak membuka tab/domain lain dan tidak menjanjikan akses ke akun privat |
+| Instagram 429 / profil tidak tampil | Instagram membatasi IP Netlify | Backend tidak mengulang scraping anonim setelah 429; Profil membuka halaman resmi, sedangkan post/Reel mencoba oEmbed resmi untuk pratinjau publik |
+| Tidak ada Story Instagram | Instagram dapat mewajibkan login atau membatasi akses otomatis | Menu Story membuka halaman resmi Instagram; akses mengikuti sesi dan izin akun yang melihatnya |
 | Tidak ada Story TikTok | Endpoint TikWM/tt-dlp tidak memperoleh daftar Story aktif atau tt-dlp belum terpasang | Cek `features.tiktok_story_downloader` di `/health`; pastikan akun sedang punya Story aktif; pasang `TIKTOK_COOKIES_B64` dari sesi yang sah; link Story langsung juga bisa ditempel |
 | Link YouTube/Facebook belum didukung | `COBALT_API_URL` belum dipasang | Deploy/ gunakan instance Cobalt yang mengizinkan API access |
 
