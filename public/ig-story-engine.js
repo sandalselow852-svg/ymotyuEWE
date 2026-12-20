@@ -37,6 +37,43 @@
     return username;
   }
 
+  // Use Snapgram's dedicated public viewer pages inside Roti.
+  // These pages render their own results; Roti does not scrape cross-origin iframe content.
+  const VIEWERS = Object.freeze({
+    profile: "https://www.snapgram.io/id/instagram-profile-viewer/",
+    story: "https://www.snapgram.io/id/anonymous-instagram-story-viewer/",
+    highlights: "https://www.snapgram.io/id/instagram-highlights-viewer/"
+  });
+
+  function normalizeViewerTarget(value, mode = "story") {
+    const raw = String(value == null ? "" : value).trim();
+    if (!raw) throw new Error("Masukkan username Instagram terlebih dahulu.");
+
+    // Snapgram's Highlights page accepts direct Instagram Highlight links too.
+    // Preserve those links rather than misreading the path segment as a username.
+    if (mode === "highlights") {
+      let candidate = raw;
+      if (/^(?:www\.)?instagram\.com\//i.test(candidate)) candidate = "https://" + candidate;
+      try {
+        const parsed = new URL(candidate);
+        if (IG_HOSTS.has(parsed.hostname.toLowerCase())) {
+          const path = parsed.pathname.toLowerCase();
+          if (/^\/stories\/highlights\/[^/]+/.test(path) || /^\/s\/[^/]+/.test(path)) {
+            return parsed.toString();
+          }
+        }
+      } catch (_) { /* Fall through to username/profile URL validation. */ }
+    }
+    return normalizeUsername(raw);
+  }
+
+  function viewerUrl(value, mode = "story") {
+    const route = VIEWERS[mode];
+    if (!route) throw new Error("Jenis penampil Instagram tidak dikenal.");
+    const target = normalizeViewerTarget(value, mode);
+    return route + "?username=" + encodeURIComponent(target);
+  }
+
   async function fetchStories(value, services) {
     const deps = services || {};
     if (typeof deps.api !== "function") throw new Error("Penghubung backend Roti Manis belum siap.");
@@ -49,5 +86,5 @@
     return result;
   }
 
-  root.RotiInstagramEngine = Object.freeze({ normalizeUsername, fetchStories });
+  root.RotiInstagramEngine = Object.freeze({ normalizeUsername, normalizeViewerTarget, viewerUrl, fetchStories, viewers: VIEWERS });
 })(globalThis);

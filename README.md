@@ -1,20 +1,22 @@
+## Integrasi penampil Instagram di Roti Manis
 
+Menu Instagram menyediakan penampil **Profil**, **Story**, dan **Sorotan** di area hasil Roti Manis menggunakan halaman penampil Snapgram yang terpisah. Detail rute, pengujian setelah deployment, serta batas lintas-domain ada di [`INSTAGRAM-PROFIL-STORY-SOROTAN.md`](./INSTAGRAM-PROFIL-STORY-SOROTAN.md). Fitur ini menampilkan halaman penyedia di dalam Roti bila Snapgram mengizinkan iframe; Roti tidak mengklaim mengambil data lintas-domain atau mengakali batas Instagram.
 
 **Catatan:** Fitur TikTok LIVE telah dihapus sepenuhnya. Roti Manis kini fokus pada downloader, profil, Story, dan Pantau.
 
 # Roti Manis — versi perbaikan deploy dan layanan
 
-## 0. Catatan integrasi situs viewer Instagram pihak ketiga
+## 0. Integrasi Profil, Story, dan Sorotan Instagram
 
-File KBK-Instagram-Story-Viewer.html yang disertakan diperiksa: fungsi pencariannya hanya mengganti alamat `iframe` ke halaman Snapgram dengan parameter `?username=...`; file itu tidak berisi extractor Instagram atau API sendiri. Parameter tersebut juga bukan kontrak API resmi yang terdokumentasi. Karena browser membatasi halaman Roti membaca isi iframe lintas-domain, iframe tersembunyi tidak dapat dipakai sebagai mesin belakang layar yang mengembalikan hasil ke UI Roti.
+File `KBK-Instagram-Story-Viewer.html` diperiksa. File itu menggunakan sebuah iframe ke Snapgram dengan parameter `?username=...`; ia tidak membawa API/extractor yang dapat mengubah respons Snapgram menjadi JSON.
 
-Roti kini mengambil bagian input/pencarian yang diperlukan melalui adapter internal `public/ig-story-engine.js`, lalu mengirim username yang dinormalisasi ke Netlify Function `a=story`. Extractor sebenarnya tetap berjalan server-side melalui yt-dlp dan fallback yang telah tersedia. UI KBK/Snapgram tidak ditampilkan di Roti. File KBK asli tidak dimasukkan ke folder `public`, sehingga tidak menjadi halaman publik di situs. Paket ini tidak mengikis halaman web pihak ketiga atau mengakali proteksi mereka. Riset tiap domain dan status API ada di `INSTAGRAM-PROVIDERS-RESEARCH.md`.
+Pada versi ini, menu Instagram Roti memiliki tiga penampil terpisah: **Profil** (`/id/instagram-profile-viewer/`), **Story** (`/id/anonymous-instagram-story-viewer/`), dan **Sorotan** (`/id/instagram-highlights-viewer/`). Semua memakai kolom pencarian utama Roti dan memuat penampil Snapgram di dalam area hasil. Halaman pembungkus KBK tidak ditampilkan.
 
-Yang bisa berjalan tanpa kredensial tambahan tetap dicoba otomatis: yt-dlp yang dibundel di Netlify, endpoint publik yang ada, dan Meta oEmbed untuk pratinjau post publik. Story juga mencoba yt-dlp. Jika semua jalur ditolak Instagram, halaman menampilkan status di Roti Manis tanpa membuka situs lain. Itu bukan jaminan bahwa setiap profil/Story akan berhasil.
+Karena Snapgram dimuat dari domain lain, JavaScript Roti tidak dapat membaca isi iframe lintas-domain atau mengubah hasilnya menjadi kartu native. Jika Snapgram melarang iframe, tombol cadangan membuka sumber di tab baru. Parameter `?username=` diketahui dari HTML KBK untuk Story; perilakunya pada halaman Profil dan Sorotan perlu diuji setelah deployment. Tidak ada rotasi proxy, cookie bergilir, atau pengulangan permintaan untuk menghindari pembatasan Instagram.
 
-Integrasi AnonyIG MCP / StoriesIG MCP atau API pihak ketiga lain membutuhkan otorisasi/key dari penyedia. Token tidak boleh dimasukkan ke source code atau di-commit ke GitHub.
+Hanya konten publik yang dapat diakses. Penampil Snapgram dan ketersediaannya ditentukan oleh penyedia. Untuk hasil native di dalam Roti, perlu API resmi/berlisensi beserta otorisasi yang sesuai. Token tidak boleh dimasukkan ke source code atau di-commit ke GitHub. Lihat `INSTAGRAM-PROFIL-STORY-SOROTAN.md`.
 
-Paket ini mempertahankan UI, warna, susunan halaman, tombol, dan alur menu Roti Manis. Perubahan utamanya adalah memasang mesin ekstraksi open-source yt-dlp dari GitHub secara otomatis saat Netlify build, memperbaiki penghubung backend, dan menambahkan mesin yt-dlp dan fallback Instagram berbasis Meta oEmbed tanpa token. Adapter Instagrapi/Render tetap tersedia sebagai opsi, tetapi tidak dibutuhkan untuk deploy dasar Netlify.
+Paket ini mempertahankan UI, warna, susunan halaman, tombol, dan alur menu Roti Manis. Perubahan Instagram yang tampak adalah menghubungkan menu Story Roti ke viewer Snapgram yang digunakan HTML KBK, tanpa menampilkan halaman KBK sebagai halaman tersendiri.
 
 ## 1. Struktur proyek
 
@@ -113,13 +115,13 @@ Rilis yang dipin: `2026.12.12` · asset: `yt-dlp_linux` · SHA-256: `57fb976d662
 
 ## 5. Integrasi Story Instagram dari halaman utama Roti
 
-Kolom Cari Roti menerima username (`@nama`), link profil, atau link Story Instagram yang memuat username. Adapter yang tidak menampilkan halaman terpisah membersihkan input, memvalidasi username, lalu memanggil `/.netlify/functions/api?a=story&p=instagram&q=...`. Backend mencoba yt-dlp; Instagrapi dan Apify hanya digunakan bila pemilik situs menambahkan akses yang sah di environment server. Tidak ada iframe Snapgram tersembunyi.
+Kolom Cari Roti menerima username (`@nama`), link profil, atau link Story Instagram yang memuat username. Pada menu **Instagram → Story**, adapter menormalkan input kemudian membentuk URL viewer Snapgram dengan query `?username=...`, sama seperti fungsi pada HTML KBK. URL tersebut dimuat dalam iframe di dalam halaman Roti Manis. File HTML KBK tidak perlu diunggah dan UI KBK tidak akan tampil.
 
-**Penting:** halaman KBK yang diberikan bukan kode mesin Snapgram. Ia hanya menampilkan situs Snapgram dalam iframe dan menyetel parameter query. Tanpa API atau mekanisme integrasi yang didokumentasikan oleh Snapgram, halaman luar itu tidak dapat dijadikan backend tersembunyi yang hasilnya bisa dibaca Roti.
+Ini adalah embed halaman web, bukan integrasi API. JavaScript Roti tidak dapat membaca hasil iframe lintas-domain, jadi viewer pihak ketiga yang menampilkan kontennya. Bila halaman tidak muncul, periksa tombol cadangan untuk membuka viewer langsung. Keberhasilan tetap bergantung pada Snapgram, parameter query yang mereka dukung, dan kebijakan Instagram.
 
 ## 6. Fitur yang masih memiliki dependensi eksternal
 
-- **Story Instagram:** mencoba yt-dlp yang dibundel tanpa kunci tambahan; Instagrapi/Apify tetap fallback opsional. Jika semua jalur gagal, status ditampilkan di Roti Manis tanpa membuka situs lain.
+- **Story Instagram:** menu Story memuat halaman penampil Snapgram yang sama dengan tujuan iframe pada HTML KBK, langsung di area hasil Roti Manis. Halaman pembungkus KBK tidak ditampilkan. Ini adalah embed pihak ketiga, bukan API yang mengembalikan item Story ke komponen Roti.
 - **Profil Instagram:** mencoba endpoint publik, Bibliogram, dan Apify jika token dipasang. Jika Instagram membalas 429 dan tidak ada penyedia aktif, status ditampilkan di Roti Manis tanpa tautan keluar.
 - **Story TikTok:** TikWM dicoba lebih dahulu; jika kosong, service pendamping Render menjalankan `tt-dlp` open-source. Link Story langsung juga didukung. Pencarian Story aktif berdasarkan username mungkin memerlukan cookie TikTok yang sah (`TIKTOK_COOKIES_B64`); Story yang sudah kedaluwarsa tidak dapat dipulihkan.
 - **X/Twitter dan Pinterest:** pengambilan media publik melalui endpoint yang ada, tergantung perubahan platform.
@@ -135,18 +137,18 @@ Urutan otomatis:
 1. Post/Reel: yt-dlp bawaan dicoba lebih dahulu, lalu jalur publik Instagram yang sudah ada.
 2. Jika ekstraksi media ditolak, backend mencoba Meta Instagram oEmbed resmi tanpa access token untuk menampilkan pratinjau postingan publik.
 3. Jika data profil tidak bisa dibaca otomatis, menu Profil menampilkan status di dalam Roti Manis tanpa mengarang statistik.
-4. Jika Story tidak bisa diambil otomatis, menu Story menampilkan status di dalam Roti Manis dan tidak membuka domain lain.
+4. Menu Story Instagram memakai URL `https://www.snapgram.io/id/anonymous-instagram-story-viewer/?username=...` yang dibentuk oleh `public/ig-story-engine.js`, lalu menampilkannya dalam iframe di hasil Roti. Menu Story TikTok tetap memakai backend.
 
-**Batas penting:** oEmbed menampilkan konten, bukan memberikan URL file asli untuk unduhan. Jadi ketika Instagram membatasi ekstraksi, postingan publik dapat tetap dipratinjau, tetapi tidak selalu dapat diunduh dari Roti Manis. Profil statistik, Story anonim, akun privat, dan Close Friends tidak dijamin tersedia tanpa izin/sesi yang sah. Tidak ada rotasi akun atau proxy untuk mengakali HTTP 429.
+**Batas penting:** oEmbed menampilkan konten, bukan memberikan URL file asli untuk unduhan. Untuk Story, konten berasal dari halaman Snapgram yang disematkan. Roti tidak dapat membaca DOM/data di dalam iframe lintas-domain, sehingga hasilnya ditampilkan oleh viewer tersebut, bukan diubah menjadi kartu Story native atau diproses sebagai file oleh backend Roti. Bila Snapgram menolak iframe, mengubah parameter `username`, atau membatasi permintaan, embed dapat gagal; tombol cadangan membuka viewer langsung. Tidak ada rotasi proxy, pergantian IP otomatis, atau percobaan ulang untuk menghindari batas 429.
 
 Meta mengumumkan akses oEmbed tanpa token untuk Instagram/Facebook/Threads pada 15 Juni 2026, dengan batas 1.000 permintaan per endpoint per jam: https://developers.facebook.com/docs/graph-api/reference/instagram-oembed/.
 
 ## 8. Fallback tambahan (opsional)
 
-Paket ini masih menyediakan fallback Apify opsional untuk profil, post/Reel, dan Story publik. Ini tidak wajib untuk deploy dasar GitHub-only; periksa harga dan kuota sebelum memakai layanan berbayar. Token hanya berada di backend:
+Paket ini masih menyimpan integrasi Apify lama sebagai opsi backend untuk profil, post/Reel, dan endpoint Story bila dipanggil langsung. Alur Story Instagram pada antarmuka utama Roti saat ini memakai iframe Snapgram, bukan Actor Apify. Ini tidak wajib untuk deploy dasar GitHub-only; periksa harga dan kuota sebelum memakai layanan berbayar. Token hanya berada di backend:
 
 - **Profil Instagram:** fallback untuk profil publik saat jalur tanpa token dibatasi.
-- **Story Instagram:** Actor mengambil Story aktif akun publik yang dapat diakses Actor.
+- **Story Instagram:** tersedia sebagai opsi backend lama, tetapi tidak digunakan oleh tombol Story pada antarmuka ini.
 - **Download post/Reel/carousel:** dapat dipakai sebagai fallback jika jalur yt-dlp dan endpoint bawaan diblokir.
 
 Langkah pemasangan:
@@ -163,7 +165,7 @@ Actor yang dipakai:
 
 **Biaya dan batas:** Actor Story mengenakan biaya berdasarkan akun dan Story yang berhasil dikumpulkan; periksa harga serta kuota terbaru pada halaman Actor sebelum digunakan. Konten privat, Close Friends, dan Story akun yang tidak dapat diakses tidak akan terbuka. Story aktif umumnya hanya tersedia selama 24 jam. URL file yang diberikan Instagram dapat kedaluwarsa, jadi unduh segera. Actor Story: https://apify.com/coregent/instagram-stories-highlights-scraper . Actor profil/media: https://apify.com/apify/instagram-scraper .
 
-Untuk penggunaan tanpa Apify, fitur Download post/Reel publik tetap mencoba yt-dlp lebih dahulu. `IG_VIEWER` di `public/index.html` hanya menjadi viewer eksternal; ia tidak mengambil Story di backend dan tidak menjamin viewer pihak ketiga selalu tersedia.
+Catatan: jalur Apify/Instagrapi lama masih tersedia sebagai kode backend opsional, tetapi alur antarmuka Story Instagram yang aktif pada versi ini memakai iframe Snapgram sesuai pola HTML KBK. Agar hasil menjadi kartu native di Roti atau dapat diproses oleh backend, Snapgram harus menyediakan API resmi/kontrak integrasi yang terdokumentasi; iframe saja tidak cukup.
 
 ## 9. Aktifkan link platform lain (YouTube/Facebook/dll.)
 
@@ -241,7 +243,7 @@ Setelah itu deploy ulang. Instagram tetap dapat meminta verifikasi atau membloki
 | `env.YTDLP` bernilai `false` | Binary tidak ikut dibundel saat build | Pastikan deploy dari GitHub, root repository benar, Build command `npm run build`, Node 22, dan build log berhasil mengunduh yt-dlp |
 | Build gagal mengunduh yt-dlp | Netlify tidak dapat mengakses GitHub atau checksum tidak cocok | Buka Build log. Jangan hapus pemeriksaan checksum; jalankan deploy ulang setelah akses GitHub pulih |
 | Instagram 429 / profil tidak tampil | Instagram membatasi IP Netlify | Backend berhenti mengulang endpoint yang sama; post/Reel mencoba oEmbed untuk pratinjau publik, Story mencoba yt-dlp, dan status kegagalan tetap di dalam Roti Manis |
-| Tidak ada Story Instagram | Instagram dapat membatasi akses otomatis atau tidak menyediakan Story publik | Coba lagi nanti atau gunakan penyedia API yang memberi otorisasi; Roti Manis tidak membuka tab/domain lain dan tidak menjanjikan akses ke akun privat |
+| Viewer Story Instagram kosong/tidak tampil | Snapgram dapat menolak iframe, tidak membaca query `username`, atau mengubah halaman | Coba tombol cadangan untuk membuka viewer langsung; bila viewer juga gagal, sumber pihak ketiga sedang tidak tersedia. Roti tidak memutar proxy untuk menghindari pembatasan |
 | Tidak ada Story TikTok | Endpoint TikWM/tt-dlp tidak memperoleh daftar Story aktif atau tt-dlp belum terpasang | Cek `features.tiktok_story_downloader` di `/health`; pastikan akun sedang punya Story aktif; pasang `TIKTOK_COOKIES_B64` dari sesi yang sah; link Story langsung juga bisa ditempel |
 | Link YouTube/Facebook belum didukung | `COBALT_API_URL` belum dipasang | Deploy/ gunakan instance Cobalt yang mengizinkan API access |
 

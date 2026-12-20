@@ -39,19 +39,22 @@ Karena itu Roti Manis tidak mengirim username pengguna secara otomatis ke semua 
 3. **FastDL Apify Actor** — ada endpoint API terpisah yang menerima bearer token dan dikenakan biaya berdasarkan pemakaian. Ini bukan API tanpa token dari `fastdl.app`.
 4. **Meta oEmbed** — tersedia untuk pratinjau/embed post publik tertentu; bukan API Story/profil dan bukan endpoint unduh file media asli.
 
-## Perubahan pada paket Roti Manis ini
+## Perubahan pada paket Roti Manis versi terbaru
 
-- Menambahkan percobaan Story publik melalui yt-dlp yang dibundel saat Netlify build. Ini best-effort dan tetap dapat ditolak Instagram.
-- Mempertahankan fallback Instagrapi/Apify hanya bila pemilik situs memang mengonfigurasikan aksesnya.
-- Ketika Story/profil Instagram tidak dapat diambil, UI menampilkan status di Roti Manis tanpa otomatis membuka domain lain.
-- Pratinjau oEmbed ditampilkan di dalam halaman Roti Manis. Ini tetap memuat embed Meta secara eksternal, tetapi tidak membuka tab baru.
-- Tidak mengarang data, tidak membuka akun privat/Close Friends, dan tidak menyembunyikan error 429 sebagai keberhasilan.
+- Menu Instagram **Profil** memuat Snapgram Profile Viewer di panel hasil Roti.
+- Menu **Story** memuat Snapgram Story Viewer di panel hasil Roti.
+- Menu baru **Sorotan** memuat Snapgram Highlights Viewer di panel hasil Roti.
+- Kolom pencarian utama Roti memvalidasi username dan membentuk URL ke halaman penampil yang sesuai.
+- Fallback yt-dlp, Instagrapi, Apify, dan Meta oEmbed tetap tersedia untuk fungsi backend yang sudah ada; jalur iframe Snapgram tidak menyulap isi iframe menjadi data API.
+- Tidak mengarang data, tidak membuka akun privat/Close Friends, dan tidak menyembunyikan error provider sebagai keberhasilan.
 
 ## Batas yang tidak bisa dihilangkan oleh perubahan kode
 
 Tanpa API yang terdokumentasi atau otorisasi/kunci dari penyedia, server Netlify tidak memiliki kontrak teknis yang stabil untuk mengirim username ke situs-situs tersebut dan menerima JSON/media. Upload ke GitHub hanya menyebarkan kode; tidak menciptakan akun penyedia, API token, kuota, atau izin akses. Instagram privat, Close Friends, Story yang sudah kedaluwarsa, atau konten yang tidak tersedia untuk publik tidak bisa dijanjikan dapat diambil.
 
 
-## Pemeriksaan file KBK yang diberikan
+## Pemeriksaan file KBK dan halaman Snapgram
 
-`KBK-Instagram-Story-Viewer.html` berisi halaman pencarian dan sebuah iframe ke Snapgram. Fungsi `fetchStories()` hanya membentuk URL Snapgram dengan `?username=...` lalu menetapkan `iframe.src`; tidak ada request API terpisah, parser hasil, atau extractor Story di file itu. Karena same-origin policy, JavaScript halaman Roti tidak dapat membaca DOM/hasil iframe Snapgram lintas-domain tanpa dukungan eksplisit dari Snapgram (misalnya API atau `postMessage`). Oleh sebab itu integrasi yang dipasang memakai backend Roti, bukan menyembunyikan iframe yang tidak dapat mengirim hasil ke Roti.
+`KBK-Instagram-Story-Viewer.html` berisi halaman pencarian dan sebuah iframe ke Snapgram. Fungsi `fetchStories()` membentuk URL Snapgram dengan `?username=...` lalu menetapkan `iframe.src`; tidak ada API atau extractor di file KBK. Penelusuran web menemukan halaman Snapgram terpisah untuk Profil, Story, dan Sorotan. Roti sekarang memuat halaman-halaman tersebut secara langsung di dalam panel hasil, menggunakan username dari kolom Roti.
+
+Karena same-origin policy, JavaScript Roti tidak dapat membaca DOM/hasil iframe Snapgram lintas-domain tanpa dukungan eksplisit dari Snapgram, seperti API atau `postMessage`. Jika Snapgram menolak penyematan iframe, browser tidak dapat dipaksa menampilkannya di dalam Roti. Parameter `?username=` telah dipakai oleh HTML KBK untuk Story; pengisian otomatis pada jalur Profil dan Sorotan tetap harus diuji langsung setelah deployment.
