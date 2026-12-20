@@ -21,3 +21,8 @@ Jika data profil otomatis ditolak (termasuk HTTP 429), menu Profil menampilkan t
 Buka `https://DOMAIN-WEB-KAMU/.netlify/functions/api?a=ping`. Pastikan respons JSON menampilkan `ok: true` dan `env.YTDLP: true`. `env.APIFY_TOKEN` boleh `false`; token tidak diperlukan untuk jalur dasar.
 
 **Catatan:** ZIP ini telah diuji secara lokal dengan pemeriksaan sintaks dan tes backend. Hasilnya belum membuktikan Instagram live di domain Netlify-mu; itu baru dapat dipastikan setelah commit dan deploy ke akun Netlify-mu.
+
+
+## Catatan mesin Instagram pihak ketiga
+
+Paket ini mencoba yt-dlp untuk Story publik dan menjaga hasil tetap di dalam Roti Manis. Daftar viewer pihak ketiga telah diperiksa; mayoritas tidak menyediakan dokumentasi API publik. AnonyIG/StoriesIG menyediakan integrasi MCP yang perlu otorisasi penyedia, sementara API REST StoriesIG memerlukan kontak untuk akses. Karena itu upload GitHub saja tidak dapat mengaktifkan layanan eksternal tersebut. Lihat `INSTAGRAM-PROVIDERS-RESEARCH.md`.

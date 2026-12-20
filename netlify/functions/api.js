@@ -5,7 +5,7 @@ const ytdlp = require("./ytdlp");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const json = (code, obj) => ({ statusCode: code, headers: { "content-type": "application/json", "cache-control": "no-store" }, body: JSON.stringify(obj) });
 const fail = (msg, code = 400) => json(code, { error: msg });
-const VERSI = "2026-12-20m-instagram-tokenless-oembed-github-only-fallback";
+const VERSI = "2026-12-21n-instagram-internal-engine-pool";
 function isHostOrSubdomain(host, roots) {
   const value = String(host || '').toLowerCase().replace(/\.$/, '');
   return roots.some((root) => value === root || value.endsWith('.' + root));
@@ -683,9 +683,20 @@ async function story(platform, input) {
   if (!u) throw new Error("Isi username dulu");
   if (!/^[\w.]{1,30}$/.test(u)) throw new Error("Username Instagram tidak valid.");
   const errors = [];
-  // Self-hosted open-source fallback. It works without credentials for stories
-  // Instagram exposes to anonymous/public web sessions; an optional session
-  // can improve access only where the operator's account has permission.
+  // Best-effort public Story extraction through the yt-dlp binary bundled at
+  // Netlify build time. This needs no additional key or Instagram login.
+  // Instagram may still deny the request (for example HTTP 429); this is not
+  // a bypass and must never retry aggressively.
+  if (ytdlp.hasYtDlp()) {
+    try {
+      const extracted = await ytdlp.extractMedia(`https://www.instagram.com/stories/${encodeURIComponent(u)}/`, "instagram", false);
+      if (extracted.items && extracted.items.length) return { items: extracted.items, source: "yt-dlp" };
+      if (extracted.images && extracted.images.length) return { items: extracted.images.map((url) => ({ type: "image", url, cover: url })), source: "yt-dlp" };
+      if (extracted.video && extracted.video.nowm) return { items: [{ type: "video", url: extracted.video.nowm, cover: extracted.cover || null }], source: "yt-dlp" };
+    } catch (e) { errors.push("yt-dlp: " + e.message); }
+  }
+  // Optional providers remain available for an operator who has authorized
+  // credentials. They are not required for the GitHub-only build.
   if (process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY) {
     try { return await instagrapiRequest("stories", { username: u }); }
     catch (e) { errors.push("Instagrapi: " + e.message); }
@@ -695,9 +706,8 @@ async function story(platform, input) {
     catch (e) { errors.push("Apify: " + e.message); }
   }
   return {
-    external: `https://www.instagram.com/stories/${encodeURIComponent(u)}/`,
-    externalLabel: "Buka Story di Instagram",
-    note: "Pengambilan Story otomatis tidak tersedia dari server saat ini. Buka Story melalui Instagram resmi; konten yang memerlukan login hanya bisa dilihat setelah masuk ke akun yang berhak.",
+    unavailable: true,
+    note: "Story Instagram belum dapat diambil oleh mesin yang aktif. Instagram mungkin membatasi server (429), Story mungkin tidak tersedia, atau akun bukan publik. Roti Manis tidak akan membuka situs lain atau menampilkan hasil palsu. " + errors.join(" | "),
   };
 }
 
@@ -770,7 +780,7 @@ exports.handler = async (event) => {
         APIFY_TOKEN: !!process.env.APIFY_TOKEN,
         INSTAGRAPI: !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY),
         TIKTOK_STORY_FALLBACK: !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY),
-        IG_STORY_FALLBACK: !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY) || !!process.env.APIFY_TOKEN,
+        IG_STORY_FALLBACK: ytdlp.hasYtDlp() || !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY) || !!process.env.APIFY_TOKEN,
         MEDIA_CDN_ALLOWLIST: MEDIA_HOSTS.length
       }
     });
