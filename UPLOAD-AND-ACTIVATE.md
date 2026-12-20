@@ -1,41 +1,23 @@
+# Roti Manis — upload sekali ke GitHub, Netlify deploy otomatis
 
+## Yang perlu dilakukan
 
-**Catatan:** Fitur TikTok LIVE telah dihapus sepenuhnya. Roti Manis kini fokus pada downloader, profil, Story, dan Pantau.
+1. Ekstrak ZIP ini di komputer.
+2. Buka repository GitHub yang sudah terhubung ke situs Netlify milikmu.
+3. Unggah **semua isi ZIP** langsung ke root repository (folder `public`, `netlify`, `scripts`, dan file `netlify.toml` harus terlihat langsung di root; jangan unggah ZIP sebagai satu file).
+4. Commit perubahan ke branch yang terhubung ke Netlify.
+5. Netlify akan otomatis menjalankan `npm run build`, memasang binary yt-dlp yang checksum-nya diverifikasi, lalu menerbitkan website.
 
-# Pasang Roti Manis — panduan cepat
+Jangan ubah Base directory dari root. `netlify.toml` sudah mengatur Publish directory `public`, Functions directory `netlify/functions`, dan Node.js 22. Upload statis/drag-and-drop saja tidak cukup karena website menggunakan Netlify Functions.
 
-UI tetap sama. Paket ini menyiapkan website Netlify dan dua service pendamping open-source.
+## Instagram tanpa setup tambahan
 
-## A. Unggah ke GitHub
+Versi ini tidak mewajibkan `APIFY_TOKEN`, cookie, password Instagram, `INSTAGRAPI_API_URL`, `INSTAGRAPI_API_KEY`, atau service Render untuk jalur dasar. Backend mencoba yt-dlp dan jalur publik yang tersedia. Jika ekstraksi langsung gagal, backend mencoba Meta Instagram oEmbed resmi tanpa access token untuk menampilkan pratinjau post/Reel publik. Pratinjau oEmbed tidak mengembalikan file media asli untuk diunduh.
 
-1. Ekstrak ZIP ini.
-2. Unggah **seluruh isi ZIP** ke root repository GitHub yang sudah terhubung ke `roti-manis.netlify.app` (jangan unggah ZIP sebagai satu file dan jangan buat folder pembungkus).
-4. Pastikan Netlify Base directory kosong/root. Netlify akan menjalankan `npm run build` dan mengunduh yt-dlp resmi dari GitHub.
+Jika data profil otomatis ditolak (termasuk HTTP 429), menu Profil menampilkan tombol ke profil asli Instagram. Jika Story otomatis tidak tersedia, menu Story membuka halaman Story resmi Instagram; login mungkin diperlukan. Akun privat/Close Friends dan konten yang memerlukan izin tetap mengikuti akses Instagram.
 
+## Pemeriksaan sesudah deploy
 
-1. Buka https://dashboard.render.com/blueprints lalu pilih **New Blueprint Instance**.
-2. Hubungkan repository GitHub yang sama. Render membaca `render.yaml` dan menyiapkan dua service:
-   - `roti-manis-instagram-service`
-3. Pilih **Apply**. Tunggu sampai kedua service selesai dibangun.
-4. Di Render, salin URL HTTPS masing-masing service. Pada service Instagram, salin juga nilai `SERVICE_API_KEY` yang dibuat otomatis.
-5. Di Netlify → Site configuration → Environment variables, isi:
-   - `INSTAGRAPI_API_URL` = URL HTTPS service Instagram.
-   - `INSTAGRAPI_API_KEY` = nilai `SERVICE_API_KEY` dari service Instagram.
-6. Trigger deploy Netlify sekali lagi.
+Buka `https://DOMAIN-WEB-KAMU/.netlify/functions/api?a=ping`. Pastikan respons JSON menampilkan `ok: true` dan `env.YTDLP: true`. `env.APIFY_TOKEN` boleh `false`; token tidak diperlukan untuk jalur dasar.
 
-## C. Pilihan akses Story
-
-- **Instagram Story:** Story yang memang publik mungkin terbaca tanpa akun. Jika Instagram meminta sesi, siapkan akun layanan yang kamu kendalikan dan isi `IG_USERNAME` serta `INSTALOADER_SESSION_B64` di Environment Variables service Instagram Render. Alternatifnya `APIFY_TOKEN` di Netlify untuk Actor publik (dapat menimbulkan biaya). Tidak ada cara sah untuk membuka akun privat/Close Friends yang tidak memberi izin.
-- **TikTok Story:** link Story langsung dapat dicoba tanpa cookie. Pencarian Story aktif berdasarkan username mungkin memerlukan `TIKTOK_COOKIES_B64` (cookie Netscape dari akunmu sendiri) di service Instagram Render. Story yang sudah kedaluwarsa tidak dapat dipulihkan.
-
-Jangan pernah commit password, API key, cookie, atau file sesi ke GitHub; simpan hanya di Environment Variables.
-
-## D. Pemeriksaan
-
-Setelah Netlify deploy berhasil, buka:
-
-`https://roti-manis.netlify.app/.netlify/functions/api?a=ping`
-
-
-
-## E. Catatan penting
+**Catatan:** ZIP ini telah diuji secara lokal dengan pemeriksaan sintaks dan tes backend. Hasilnya belum membuktikan Instagram live di domain Netlify-mu; itu baru dapat dipastikan setelah commit dan deploy ke akun Netlify-mu.

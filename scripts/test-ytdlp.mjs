@@ -123,6 +123,91 @@ try {
   assert.equal(ytBody.platform, 'lain');
   assert.equal(ytBody.items[0].type, 'video');
 
+  // Meta's documented tokenless Instagram oEmbed endpoint is used as a
+  // public-post preview fallback. It must not require an OAuth/APIFY token.
+  const fetchBeforeOembed = globalThis.fetch;
+  try {
+    let requestedOembed = '';
+    globalThis.fetch = async (url) => {
+      requestedOembed = String(url);
+      return new Response(JSON.stringify({
+        provider_name: 'Instagram',
+        html: '<blockquote class=\"instagram-media\" data-instgrm-permalink=\"https://www.instagram.com/p/ABC123/\"></blockquote>'
+      }), { status: 200, headers: { 'content-type': 'application/json' } });
+    };
+    const response = await api.handler({ queryStringParameters: {
+      a: 'igembed', q: 'https://www.instagram.com/p/ABC123/'
+    }, headers: {} });
+    const body = JSON.parse(response.body);
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.platform, 'instagram');
+    assert.equal(body.viewOnly, true);
+    assert.match(body.embedHtml, /instagram-media/);
+    assert.match(requestedOembed, /graph\.facebook\.com\/v27\.0\/instagram_oembed/);
+    assert.match(requestedOembed, /omitscript=true/);
+    assert.doesNotMatch(requestedOembed, /access_token=/i);
+  } finally {
+    globalThis.fetch = fetchBeforeOembed;
+  }
+
+  // End-to-end check: when yt-dlp and Instagram's direct API are blocked,
+  // a public post falls back to Meta oEmbed without any environment secrets.
+  const fetchBeforeIGFallback = globalThis.fetch;
+  const savedIGEnv = {
+    bin: process.env.ROTI_YTDLP_BIN,
+    apify: process.env.APIFY_TOKEN,
+    serviceUrl: process.env.INSTAGRAPI_API_URL,
+    serviceKey: process.env.INSTAGRAPI_API_KEY
+  };
+  try {
+    process.env.ROTI_YTDLP_BIN = '/path/that/does/not/exist/yt-dlp';
+    delete process.env.APIFY_TOKEN;
+    delete process.env.INSTAGRAPI_API_URL;
+    delete process.env.INSTAGRAPI_API_KEY;
+    const hits = [];
+    globalThis.fetch = async (url) => {
+      const value = String(url);
+      hits.push(value);
+      if (value.includes('i.instagram.com/api/v1/media/')) return new Response('rate limited', { status: 429 });
+      if (value.includes('graph.facebook.com/v27.0/instagram_oembed')) {
+        return new Response(JSON.stringify({
+          provider_name: 'Instagram',
+          html: '<blockquote class=\"instagram-media\" data-instgrm-permalink=\"https://www.instagram.com/reel/DEF456/\"></blockquote>'
+        }), { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      throw new Error('Unexpected fetch in Instagram fallback test: ' + value);
+    };
+    const fallbackResponse = await api.handler({ queryStringParameters: {
+      a: 'video', q: 'https://www.instagram.com/reel/DEF456/'
+    }, headers: {} });
+    const fallbackBody = JSON.parse(fallbackResponse.body);
+    assert.equal(fallbackResponse.statusCode, 200);
+    assert.equal(fallbackBody.viewOnly, true);
+    assert.match(fallbackBody.postUrl, /DEF456/);
+    assert.ok(hits.some((x) => x.includes('graph.facebook.com/v27.0/instagram_oembed')));
+
+    // Profile menu degrades to the actual Instagram profile link after 429;
+    // it must not continue hammering old anonymous GraphQL endpoints.
+    hits.length = 0;
+    globalThis.fetch = async (url) => { hits.push(String(url)); return new Response('rate limited', { status: 429 }); };
+    const profileResponse = await api.handler({ queryStringParameters: { a: 'profile', p: 'instagram', q: 'sample_creator' }, headers: {} });
+    const profileBody = JSON.parse(profileResponse.body);
+    assert.equal(profileResponse.statusCode, 200);
+    assert.equal(profileBody.officialOnly, true);
+    assert.equal(hits.length, 1);
+
+    const storyResponse = await api.handler({ queryStringParameters: { a: 'story', p: 'instagram', q: 'sample_creator' }, headers: {} });
+    const storyBody = JSON.parse(storyResponse.body);
+    assert.equal(storyResponse.statusCode, 200);
+    assert.match(storyBody.external, /instagram\.com\/stories\/sample_creator/);
+  } finally {
+    globalThis.fetch = fetchBeforeIGFallback;
+    if (savedIGEnv.bin === undefined) delete process.env.ROTI_YTDLP_BIN; else process.env.ROTI_YTDLP_BIN = savedIGEnv.bin;
+    if (savedIGEnv.apify === undefined) delete process.env.APIFY_TOKEN; else process.env.APIFY_TOKEN = savedIGEnv.apify;
+    if (savedIGEnv.serviceUrl === undefined) delete process.env.INSTAGRAPI_API_URL; else process.env.INSTAGRAPI_API_URL = savedIGEnv.serviceUrl;
+    if (savedIGEnv.serviceKey === undefined) delete process.env.INSTAGRAPI_API_KEY; else process.env.INSTAGRAPI_API_KEY = savedIGEnv.serviceKey;
+  }
+
   // Host parsing must reject look-alike domains before invoking the extractor.
   const lookalike = await api.handler({ queryStringParameters: {
     a: 'video', q: 'https://instagram.com.attacker.invalid/reel/ABC123/'
@@ -134,4 +219,4 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
-console.log('Roti Manis backend tests: 20+ assertions passed (yt-dlp adapter, platform routing, safe media downloads).');
+console.log('Roti Manis backend tests: 30+ assertions passed (yt-dlp adapter, tokenless Instagram oEmbed fallback, 429 handling, profile/story fallback, platform routing, safe media downloads).');

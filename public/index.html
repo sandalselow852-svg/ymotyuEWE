@@ -49,6 +49,8 @@ input:focus{border-color:var(--red);box-shadow:0 0 0 4px rgba(225,29,46,.12)}
 .preview-stage img,.preview-stage video{display:block;max-width:100%;max-height:calc(100dvh - 36px);width:auto;height:auto;object-fit:contain;border-radius:12px}
 .preview-close{position:fixed;right:18px;top:18px;width:42px;height:42px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font-size:28px;cursor:pointer;z-index:2}
 .grid a.btn{position:absolute;left:6px;right:6px;bottom:6px;padding:7px;font-size:13px;border-radius:10px}
+.ig-embed-frame{display:block;width:100%;min-height:720px;border:0;border-radius:14px;background:#fff;margin-top:14px}
+.ig-note{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--bg);color:var(--mu);font-size:14px}
 .stats{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}.stats b{display:block;font-size:17px}
 
 .err{color:var(--red);font-weight:500;text-align:center}
@@ -123,8 +125,6 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
 <script>
 const $=s=>document.querySelector(s);
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){k==='class'?e.className=a[k]:k.startsWith('on')?e.addEventListener(k.slice(2),a[k]):e.setAttribute(k,a[k])}c.flat().forEach(x=>x!=null&&e.append(x));return e};
-// Cara gratis untuk Story IG: isi alamat web viewer pilihanmu, pakai {user} sebagai tempat username. Contoh: 'https://situs-viewer.com/stories/{user}'
-const IG_VIEWER='';
 const PL={tiktok:'TikTok',instagram:'Instagram',lain:'Lainnya'};
 const MD={download:'Download',profil:'Profil',story:'Story',pantau:'Pantau'};
 const MODES={tiktok:['download','profil','story','pantau'],instagram:['download','profil','story','pantau'],lain:['download']};
@@ -175,7 +175,6 @@ async function finishJob(result,action,label){
   return result;
 }
 async function profileData(p,q){
-  if(p==='instagram')await warmInstagramService();
   let result=await api({a:'profile',p,q});
   if(result.run)result=await finishJob(result,'profilep','Mengambil data profil Instagram');
   return result;
@@ -196,6 +195,14 @@ function openPreview(src,type='image',poster=''){
 const dBtn=(u,label,name,cls)=>h('a',{class:'btn '+(cls||''),href:dlu(u,name),download:name,target:'_blank',rel:'noopener',onclick:e=>e.stopPropagation()},label);
 function showVideo(d){
   const name=(d.handle||'roti-manis')+'-'+Date.now();const acts=[];let body=[];
+  if(d.embedHtml&&d.postUrl){
+    const frame=h('iframe',{class:'ig-embed-frame',title:'Pratinjau postingan Instagram',loading:'lazy',referrerpolicy:'strict-origin-when-cross-origin',sandbox:'allow-scripts allow-popups allow-popups-to-escape-sandbox',allow:'autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share'});
+    const safeEmbed=String(d.embedHtml).replace(/<script[^>]*>[\s\S]*?<\/script>/gi,'');
+    const embedScript='<scr'+'ipt async src="https://www.instagram.com/embed.js"></scr'+'ipt>';
+    frame.srcdoc='<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;background:#fff;font-family:Arial,sans-serif}body{display:flex;justify-content:center}.instagram-media{max-width:100%!important;min-width:0!important;width:100%!important;margin:0 auto!important}</style></head><body>'+safeEmbed+embedScript+'</body></html>';
+    $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},'Pratinjau Instagram'),h('p',{class:'ig-note'},'Instagram membatasi pengambilan file langsung dari server. Postingan publik ditampilkan melalui embed resmi Meta; tombol ini bukan unduhan file asli.'),frame,h('div',{class:'acts'},h('a',{class:'btn',href:d.postUrl,target:'_blank',rel:'noopener noreferrer'},'Buka di Instagram'))));
+    return;
+  }
   if(d.items){
     body=h('div',{class:'grid'},d.items.map((it,i)=>h('div',{class:'it',onclick:()=>openPreview(it.url,it.type,d.cover)},it.type==='image'?img(it.url):img(d.cover),dBtn(it.url,it.type==='video'?'Video':'Simpan',name+'-'+(i+1)+(it.type==='video'?'.mp4':'.jpg')))));
   }else if(d.images&&d.images.length){
@@ -225,6 +232,10 @@ async function previewPost(url,cover){
 function showProfile(d){
   const u=d.user;
   const profileUrl=S.p==='tiktok'?'https://www.tiktok.com/@'+encodeURIComponent(u.handle):'https://www.instagram.com/'+encodeURIComponent(u.handle)+'/';
+  if(d.officialOnly){
+    $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},'Buka profil Instagram'),h('p',{class:'ig-note'},d.notice||'Instagram sedang membatasi pembacaan profil otomatis. Data profil tidak akan dibuat-buat.'),h('div',{class:'acts'},h('a',{class:'btn',href:profileUrl,target:'_blank',rel:'noopener noreferrer'},'Buka profil Instagram'))));
+    return;
+  }
   $('#out').replaceChildren(h('div',{class:'card'},h('div',{class:'row'},img(u.avatar,'av'),h('div',{},h('p',{class:'t'},(u.name||u.handle)+(u.verified?' ✓':'')),h('div',{class:'mu'},'@'+u.handle+(u.priv?' · privat':'')))),
     u.bio?h('p',{class:'mu',style:'margin:12px 0 0;white-space:pre-line'},u.bio):null,
     h('div',{class:'stats'},Object.entries(u.stats).map(([k,v])=>h('div',{},h('b',{},fmt(v||0)),h('span',{class:'mu'},k)))),
@@ -232,7 +243,7 @@ function showProfile(d){
     d.posts.length?h('div',{class:'grid'},d.posts.map(p=>h('div',{class:'it',title:p.title,onclick:()=>previewPost(p.url,p.cover)},img(p.cover),h('a',{class:'btn',href:p.url,target:'_blank',rel:'noopener',onclick:e=>e.stopPropagation(),style:'position:absolute;left:6px;right:6px;bottom:6px;padding:7px;font-size:13px;border-radius:10px'},'Buka postingan')))):h('p',{class:'mu'},'Postingan tidak bisa ditampilkan.')));
 }
 function showStory(d){
-  if(d.external)return $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},d.note),h('div',{class:'acts'},h('a',{class:'btn',href:d.external,target:'_blank',rel:'noopener'},'Lihat story anonim'))));
+  if(d.external)return $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},d.note),h('div',{class:'acts'},h('a',{class:'btn',href:d.external,target:'_blank',rel:'noopener'},d.externalLabel||'Buka di situs resmi'))));
   $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},d.items.length+' story aktif'),h('div',{class:'grid'},d.items.map((s,i)=>h('div',{class:'it',onclick:()=>openPreview(s.url,s.type,s.cover)},s.cover?img(s.cover):h('div',{style:'padding:12px'},s.type),dBtn(s.url,'Simpan','story-'+(i+1)+(s.type==='video'?'.mp4':'.jpg')))))));
 }
 
@@ -243,7 +254,7 @@ const reset=()=>{if(S.m==='pantau')renderWatch();else $('#out').replaceChildren(
 function diff(a,b){const c=[];for(const k in b.stats){const d=(b.stats[k]||0)-((a.stats||{})[k]||0);if(d)c.push(k+' '+(d>0?'+':'')+d)}
   if(a.bio!==b.bio)c.push('Bio berubah');if(a.name!==b.name)c.push('Nama berubah');if(a.priv!==b.priv)c.push('Akun jadi '+(b.priv?'privat':'publik'));return c}
 async function refresh(key,p,q){
-  const j=await profileData(p,q);const u=j.user,w=wget(),old=w[key];
+  const j=await profileData(p,q);if(j.officialOnly)throw new Error('Data Instagram sedang dibatasi. Pantau otomatis tidak tersedia; buka profil resmi untuk melihat akun.');const u=j.user,w=wget(),old=w[key];
   const n={p,handle:u.handle,name:u.name||'',avatar:u.avatar,bio:u.bio||'',priv:!!u.priv,stats:u.stats,at:Date.now(),since:old?old.at:null,changes:old?diff(old,{stats:u.stats,bio:u.bio||'',name:u.name||'',priv:!!u.priv}):null};
   w[key]=n;wset(w);return n}
 async function watchAdd(p,q){const n=await refresh(p+':'+handleOf(q).toLowerCase(),p,handleOf(q));renderWatch()}
@@ -257,52 +268,23 @@ function renderWatch(){
     return h('div',{class:'card'},h('div',{class:'row'},img(n.avatar,'av'),h('div',{},h('p',{class:'t'},n.name||n.handle),h('div',{class:'mu'},'@'+n.handle+(n.priv?' · privat':'')),h('div',{class:'mu'},Object.entries(n.stats).map(([a,b])=>a+' '+fmt(b||0)).join(' · ')))),
       h('p',{class:n.changes&&n.changes.length?'t err':'mu',style:'margin:12px 0 0;text-align:left'},n.changes===null?'Baru ditambahkan. Cek lagi nanti untuk lihat perubahan.':n.changes.length?'Berubah: '+n.changes.join(', '):'Tidak ada perubahan sejak '+new Date(n.since).toLocaleString('id-ID')),
       h('div',{class:'acts'},h('button',{class:'btn ghost',onclick:async e=>{e.target.disabled=true;try{await refresh(k,n.p,n.handle)}catch(x){}renderWatch()}},'Cek'),h('button',{class:'btn ghost',onclick:()=>{const z=wget();delete z[k];wset(z);renderWatch()}},'Hapus')))}))}
-async function waitForCompanionHealth(base,label,maxWait=90000){
-  const deadline=Date.now()+maxWait;let last='belum ada respons';
-  while(Date.now()<deadline){
-    try{
-      const r=await fetch(base+'/health',{cache:'no-store',mode:'cors',signal:AbortSignal.timeout(9000)});
-      const raw=await r.text();let data={};try{data=JSON.parse(raw)}catch{throw new Error('host sedang menyiapkan service (respons bukan JSON)')}
-      if(r.ok&&data.ok)return data;
-      last=data.detail||data.error||('HTTP '+r.status);
-    }catch(e){last=e.message||'koneksi gagal'}
-    await sleep(3500);
-  }
-  throw new Error(label+' belum sehat setelah menunggu. '+last);
-}
-async function warmInstagramService(){
-  try{
-    const r=await fetch(API+'?a=ping',{cache:'no-store',signal:AbortSignal.timeout(12000)});
-    const j=await r.json();
-    const base=String(j.ig_service_url||'').trim().replace(/\/+$/,'');
-    if(!r.ok||!j.ok||!base||(!j.env?.INSTAGRAPI&&!j.env?.TIKTOK_STORY_FALLBACK))return false;
-    // Render Free may show a temporary HTML loading page while the service wakes.
-    // Retry health checks instead of failing before Netlify/Apify fallbacks run.
-    await waitForCompanionHealth(base,'Service Instagram/TikTok',90000);
-    return true;
-  }catch(e){console.warn('Roti Manis companion warm-up:',e.message||e);return false}
-}
-function setup(){$('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},'Story Instagram butuh satu kali setup'),h('p',{class:'mu',style:'margin:0 0 8px'},'Roti Manis memakai service open-source Instagrapi dan Instaloader. Untuk Story yang hanya terlihat setelah login, service perlu sesi akun Instagram layanan yang kamu kendalikan. Akun privat dan Close Friends tetap mengikuti izin akun tersebut.'),
-  h('ol',{class:'mu',style:'margin:0;padding-left:20px'},h('li',{},'Deploy Blueprint render.yaml dari repository GitHub Roti Manis.'),h('li',{},'Tambahkan INSTAGRAPI_API_URL dan INSTAGRAPI_API_KEY di Environment Variables Netlify.'),h('li',{},'Jika Story masih meminta login, isi IG_USERNAME dan INSTALOADER_SESSION_B64 di Environment Variables service Instagram Render, lalu deploy ulang service.'),h('li',{},'Alternatif tanpa sesi: APIFY_TOKEN di Netlify untuk Story publik; periksa biaya Actor terlebih dahulu.')),h('p',{class:'mu',style:'margin:12px 0 0'},'Jangan masukkan password atau token ke HTML maupun repository GitHub.')))}
 async function go(){
   const q=$('#q').value.trim();if(!q)return msg('Isi dulu ya.');
   const b=$('#go');b.disabled=true;const t=b.textContent;b.replaceChildren(h('span',{class:'spin'}));
   try{
     if(S.m==='download'){
-      if(S.p==='instagram')await warmInstagramService();
-      let result=await api({a:'video',q,mp3:S.q==='mp3'&&S.p!=='tiktok'?'1':''});
+        let result=await api({a:'video',q,mp3:S.q==='mp3'&&S.p!=='tiktok'?'1':''});
       if(result.run)result=await finishJob(result,'mediap','Mengambil media Instagram');
       showVideo(result);
     }
     else if(S.m==='pantau'){await watchAdd(S.p,q);$('#q').value=''}
     else if(S.m==='profil')showProfile(await profileData(S.p,q));
     else{
-      await warmInstagramService();
       let result=await api({a:'story',p:S.p,q});
       if(result.run)result=await finishJob(result,'storyp','Mengambil Story Instagram');
       showStory(result);
     }
-  }catch(e){if(/APIFY_TOKEN belum/.test(e.message)){IG_VIEWER?showStory({external:IG_VIEWER.replace('{user}',encodeURIComponent(handleOf(q))),note:'Story Instagram dibuka lewat web viewer pihak ketiga (bisa ada iklan dan kebijakan privasinya berbeda).'}):setup()}else msg(e.message,true)}
+  }catch(e){if(S.p==='instagram'&&S.m==='story'){showStory({external:'https://www.instagram.com/stories/'+encodeURIComponent(handleOf(q))+'/',externalLabel:'Buka Story di Instagram',note:'Pengambilan Story otomatis sedang tidak tersedia. Buka melalui Instagram resmi; login mungkin diperlukan.'})}else msg(e.message,true)}
   finally{b.disabled=false;b.textContent=t}
 }
 $('#go').onclick=go;$('#q').addEventListener('keydown',e=>{if(e.key==='Enter')go()});

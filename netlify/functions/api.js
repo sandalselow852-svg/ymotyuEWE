@@ -5,7 +5,7 @@ const ytdlp = require("./ytdlp");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const json = (code, obj) => ({ statusCode: code, headers: { "content-type": "application/json", "cache-control": "no-store" }, body: JSON.stringify(obj) });
 const fail = (msg, code = 400) => json(code, { error: msg });
-const VERSI = "2026-12-20k-media-host-allowlist-story-service-health";
+const VERSI = "2026-12-20m-instagram-tokenless-oembed-github-only-fallback";
 function isHostOrSubdomain(host, roots) {
   const value = String(host || '').toLowerCase().replace(/\.$/, '');
   return roots.some((root) => value === root || value.endsWith('.' + root));
@@ -379,6 +379,59 @@ async function bibliogramMedia(code) {
   return fromEmbed({ gql_data: d });
 }
 
+// ---- Official Meta Instagram oEmbed (tokenless for public posts) ----
+// This is a display fallback, not a media-download API. Meta documents that
+// tokenless oEmbed access is available for Instagram public posts/Reels.
+const IG_OEMBED_CACHE = new Map();
+function canonicalInstagramPost(input) {
+  let u;
+  try { u = new URL(String(input || "").trim()); } catch { throw new Error("Link Instagram tidak valid."); }
+  if (!isIG(u.toString())) throw new Error("Link harus berasal dari instagram.com atau instagr.am.");
+  const match = u.pathname.match(/^\/(?:p|reel|reels|tv)\/([\w-]+)\/?$/i);
+  if (!match) throw new Error("Link harus berupa postingan, Reel, atau video Instagram publik.");
+  const kind = /^reels?$/i.test(match[0].split("/")[1]) ? "reel" : match[0].split("/")[1].toLowerCase();
+  return `https://www.instagram.com/${kind}/${match[1]}/`;
+}
+async function instagramOembed(input) {
+  const postUrl = canonicalInstagramPost(input);
+  const cached = IG_OEMBED_CACHE.get(postUrl);
+  if (cached && cached.expires > Date.now()) return { ...cached.value };
+  const endpoint = new URL("https://graph.facebook.com/v27.0/instagram_oembed");
+  endpoint.searchParams.set("url", postUrl);
+  endpoint.searchParams.set("maxwidth", "658");
+  endpoint.searchParams.set("omitscript", "true");
+  const response = await fetch(endpoint, {
+    headers: { accept: "application/json", "user-agent": UA },
+    signal: AbortSignal.timeout(18000),
+  });
+  const raw = await response.text();
+  let data;
+  try { data = raw ? JSON.parse(raw) : {}; }
+  catch { throw new Error("Meta oEmbed mengirim respons yang bukan JSON."); }
+  if (!response.ok || data.error) {
+    const detail = data?.error?.message || `HTTP ${response.status}`;
+    throw new Error("Meta oEmbed: " + detail);
+  }
+  if (!data.html || String(data.provider_name || "").toLowerCase() !== "instagram") {
+    throw new Error("Postingan tidak tersedia untuk embed publik. Pastikan postingan tidak privat atau dihapus.");
+  }
+  const value = {
+    platform: "instagram",
+    embedHtml: String(data.html),
+    postUrl,
+    title: "Pratinjau Instagram",
+    viewOnly: true,
+  };
+  // A 10-minute in-memory cache reduces repeated calls against Meta's
+  // documented tokenless per-endpoint quota when the Netlify worker is warm.
+  IG_OEMBED_CACHE.set(postUrl, { value, expires: Date.now() + 10 * 60 * 1000 });
+  if (IG_OEMBED_CACHE.size > 300) {
+    for (const [key, entry] of IG_OEMBED_CACHE) if (entry.expires <= Date.now()) IG_OEMBED_CACHE.delete(key);
+    while (IG_OEMBED_CACHE.size > 300) IG_OEMBED_CACHE.delete(IG_OEMBED_CACHE.keys().next().value);
+  }
+  return { ...value };
+}
+
 // ---- RSS profil Instagram (fitur Bibliogram): /.netlify/functions/api?a=rss&q=USERNAME ----
 const xe = (s) => String(s == null ? "" : s).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" }[c]));
 async function rss(q, host) {
@@ -417,7 +470,7 @@ async function video(q, mp3) {
         try { return await instagrapiRequest('download', { url: q }); }
         catch (fallbackError) { extra.push('Instagrapi: ' + fallbackError.message); }
       }
-      if (primaryError.igCode) {
+      if (primaryError.igCode && !primaryError.rateLimited) {
         try { const r = await bibliogramMedia(primaryError.igCode); r.platform = "instagram"; return r; }
         catch (bgError) { console.warn("Bibliogram download:", bgError.message); }
       }
@@ -430,6 +483,10 @@ async function video(q, mp3) {
           return await apifyStart(APIFY_IG_ACTOR, { directUrls: [canonical], resultsType: resultType, resultsLimit: 1 });
         } catch (apifyError) { extra.push('Apify: ' + apifyError.message); }
       }
+      // No-key official fallback: show the public Instagram post in an embed.
+      // It cannot expose original media URLs, so the UI labels this as preview-only.
+      try { return await instagramOembed(q); }
+      catch (embedError) { extra.push('Meta oEmbed: ' + embedError.message); }
       const rateMessage = /429|menolak|denied|login/i.test(primaryError.message || "")
         ? "Instagram membatasi permintaan (429). Server sudah menghentikan percobaan berulang. Untuk konten publik, aktifkan jalur resmi Instagram Graph API bila akun memenuhi syarat, atau konfigurasi penyedia cadangan seperti Apify (dapat berbayar). Coba lagi setelah pembatasan mereda."
         : primaryError.message;
@@ -478,6 +535,7 @@ async function video(q, mp3) {
 async function profile(platform, u) {
   u = handleOf(u);
   if (!u) throw new Error("Isi username dulu");
+  if (platform === "instagram" && !/^[\w.]{1,30}$/.test(u)) throw new Error("Username Instagram tidak valid.");
   if (platform === "tiktok") {
     try {
       const [i, p] = await Promise.all([tikwm("/user/info?unique_id=" + encodeURIComponent(u)), tikwm("/user/posts?count=18&cursor=0&unique_id=" + encodeURIComponent(u)).catch(() => ({}))]);
@@ -510,12 +568,35 @@ async function profile(platform, u) {
     };
   } catch (e) { publicError = e; }
 
+  // Instagram can rate-limit the shared Netlify egress IP (HTTP 429).
+  // In that case, do not immediately send more anonymous requests to Instagram
+  // or legacy mirrors: use the configured independent provider first.
+  // APIFY_TOKEN is read only on the server and is never exposed to the browser.
+  if (!publicResult && publicError && /429|rate limit|too many requests/i.test(String(publicError.message || "")) && process.env.APIFY_TOKEN) {
+    try {
+      return await apifyStart(APIFY_IG_ACTOR, {
+        directUrls: [`https://www.instagram.com/${u}/`],
+        resultsType: "details",
+        resultsLimit: 18
+      });
+    } catch (e) {
+      console.warn("Apify fallback setelah Instagram 429:", e.message);
+    }
+  }
+
   const hasInstaService = !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY);
   // An authenticated adapter may be used only with a session/account the site owner controls.
   let serviceError = null;
   if (hasInstaService && (!publicResult || publicResult.user.priv)) {
     try { return await instagrapiRequest('profile', { username: u }); }
     catch (e) { serviceError = e; }
+  }
+  if (!publicResult && publicError && /429|rate limit|too many requests/i.test(String(publicError.message || "")) && !hasInstaService) {
+    return {
+      user: { handle: u, name: "@" + u, avatar: "", bio: "", verified: false, priv: false, stats: {} },
+      posts: [], officialOnly: true,
+      notice: "Instagram membatasi permintaan otomatis. Buka profil asli melalui Instagram; data dan statistik tidak dibuat-buat.",
+    };
   }
   if (publicResult) {
     if (!publicResult.posts.length && !publicResult.user.priv) {
@@ -532,9 +613,16 @@ async function profile(platform, u) {
   catch (e) { console.warn("Bibliogram profil:", e.message); }
   if (process.env.APIFY_TOKEN) {
     try { return await apifyStart(APIFY_IG_ACTOR, { directUrls: [`https://www.instagram.com/${u}/`], resultsType: "details", resultsLimit: 18 }); }
-    catch (e) { throw new Error("Profil Instagram tidak terbaca dari Netlify. Jalur Apify: " + e.message); }
+    catch (e) { console.warn("Apify profil Instagram:", e.message); }
   }
-  throw serviceError || publicError || new Error("Profil Instagram tidak bisa diambil. Pasang APIFY_TOKEN untuk jalur cadangan profil publik.");
+  // Do not fabricate follower counts or post data when Instagram blocks access.
+  // Return a useful official-profile link fallback so the menu still opens IG.
+  return {
+    user: { handle: u, name: "@" + u, avatar: "", bio: "", verified: false, priv: false, stats: {} },
+    posts: [],
+    officialOnly: true,
+    notice: "Instagram membatasi pembacaan profil otomatis. Profil asli tetap bisa dibuka langsung di Instagram.",
+  };
 }
 
 // Story TikTok lewat endpoint publik tikwm. Mengembalikan null kalau bentuk datanya tidak dikenal.
@@ -606,7 +694,11 @@ async function story(platform, input) {
     try { return await apifyStart(APIFY_STORY_ACTOR, { usernames: [u], includeStories: true, includeHighlights: false, maxStoriesPerAccount: 100 }); }
     catch (e) { errors.push("Apify: " + e.message); }
   }
-  throw new Error("Story Instagram tidak bisa diambil dari sumber publik saat ini. Deploy service Instagram dari render.yaml untuk mengaktifkan fallback open-source; opsional gunakan APIFY_TOKEN. " + errors.join(" | "));
+  return {
+    external: `https://www.instagram.com/stories/${encodeURIComponent(u)}/`,
+    externalLabel: "Buka Story di Instagram",
+    note: "Pengambilan Story otomatis tidak tersedia dari server saat ini. Buka Story melalui Instagram resmi; konten yang memerlukan login hanya bisa dilihat setelah masuk ke akun yang berhak.",
+  };
 }
 
 async function dl(u, name) {
@@ -665,6 +757,7 @@ exports.handler = async (event) => {
     if (p.a === "storyp") return json(200, await storyPoll(p.run, p.ds));
     if (p.a === "profilep") return json(200, await profilePoll(p.run, p.ds));
     if (p.a === "mediap") return json(200, await mediaPoll(p.run, p.ds));
+    if (p.a === "igembed") return json(200, await instagramOembed(p.q));
     if (p.a === "dl") return await dl(p.u, p.n);
     if (p.a === "rss") return await rss(p.q, (event.headers || {}).host);
     if (p.a === "ping") return json(200, {
