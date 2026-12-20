@@ -95,7 +95,13 @@ function fromEmbed(d) {
   const o = m.owner || {};
   return { items, cover: m.display_url || null, title: (((m.edge_media_to_caption || {}).edges || [])[0] || {}).node?.text || "", author: o.full_name, handle: o.username };
 }
+let igRateLimitUntil = 0;
 async function igMedia(link) {
+  if (Date.now() < igRateLimitUntil) {
+    const err = new Error("Instagram sedang membatasi server (429). Sistem menahan permintaan baru sementara agar tidak memperpanjang pembatasan.");
+    err.rateLimited = true;
+    throw err;
+  }
   let u = link;
   if (/instagram\.com\/share\//i.test(u)) u = (await fetch(u, { headers: { "user-agent": UA }, redirect: "follow" })).url;
   const m = u.match(/instagram\.com\/(?:[\w.]+\/)?(?:p|reels?|tv)\/([\w-]+)/i);
@@ -104,9 +110,25 @@ async function igMedia(link) {
   try {
     const id = mediaId(code);
     const r = await fetch(`https://i.instagram.com/api/v1/media/${id}/info/`, { headers: { "user-agent": MOBILE_UA, "x-ig-app-locale": "en_US", "x-ig-device-locale": "en_US", "x-ig-mapped-locale": "en_US", "accept-language": "en-US", "x-fb-http-engine": "Liger", "x-fb-client-ip": "True", "x-fb-server-cluster": "True" } });
-    if (!r.ok) throw new Error("mobile " + r.status);
+    if (!r.ok) {
+      if (r.status === 429) {
+        igRateLimitUntil = Date.now() + 10 * 60 * 1000;
+        const limited = new Error("Instagram mengirim HTTP 429 (rate limit).");
+        limited.rateLimited = true;
+        throw limited;
+      }
+      throw new Error("mobile " + r.status);
+    }
     return fromItem((await readJson(r, "Instagram")).items[0]);
-  } catch (e) { errs.push(e.message); }
+  } catch (e) {
+    errs.push(e.message);
+    if (e.rateLimited) {
+      const limited = new Error("Instagram sedang membatasi permintaan (429). Tunggu beberapa saat sebelum mencoba lagi.");
+      limited.igCode = code;
+      limited.rateLimited = true;
+      throw limited;
+    }
+  }
   try {
     const r = await fetch(`https://www.instagram.com/p/${code}/embed/captioned/`, { headers: { "user-agent": UA, referer: "https://www.instagram.com/", "accept-language": "en-GB,en;q=0.9" } });
     const html = await r.text();
@@ -382,7 +404,11 @@ async function video(q, mp3) {
     // continue through the existing mobile/embed/API fallbacks below.
     if (ytdlp.hasYtDlp()) {
       try { return await ytdlp.extractMedia(q, "instagram", mp3); }
-      catch (e) { console.warn("yt-dlp Instagram:", e.message); }
+      catch (e) {
+        console.warn("yt-dlp Instagram:", e.message);
+        if (/\b429\b|too many requests|rate.?limit/i.test(e.message || ""))
+          igRateLimitUntil = Date.now() + 10 * 60 * 1000;
+      }
     }
     try { const r = await igMedia(q); r.platform = "instagram"; return r; }
     catch (primaryError) {
@@ -405,7 +431,7 @@ async function video(q, mp3) {
         } catch (apifyError) { extra.push('Apify: ' + apifyError.message); }
       }
       const rateMessage = /429|menolak|denied|login/i.test(primaryError.message || "")
-        ? "Instagram membatasi permintaan dari server. Pasang APIFY_TOKEN untuk jalur cadangan profil/post publik."
+        ? "Instagram membatasi permintaan (429). Server sudah menghentikan percobaan berulang. Untuk konten publik, aktifkan jalur resmi Instagram Graph API bila akun memenuhi syarat, atau konfigurasi penyedia cadangan seperti Apify (dapat berbayar). Coba lagi setelah pembatasan mereda."
         : primaryError.message;
       throw new Error([rateMessage, ...extra].join(" | "));
     }
