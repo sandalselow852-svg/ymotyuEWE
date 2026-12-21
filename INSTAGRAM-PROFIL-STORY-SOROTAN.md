@@ -1,23 +1,34 @@
-# Pencarian Instagram — hasil native di Roti
+# Mesin Instagram native — Roti Manis
 
 ## Cara kerja
 
-Pilih Instagram → Profil, Story, atau Sorotan. Setelah username dimasukkan, halaman Roti memanggil backend Netlify (`/.netlify/functions/api`) dan memproses respons JSON. Hasil hanya ditampilkan setelah backend menerima data.
+Pilih Instagram → Profil, Story, atau Sorotan. Masukkan username, lalu Roti memanggil backend Netlify dan menampilkan data JSON/media yang benar-benar diterima.
 
-- **Profil:** mencoba Instagram web profile, Bibliogram, lalu yt-dlp. Nama, avatar, bio, statistik, dan postingan berasal dari respons sumber yang berhasil.
-- **Story:** memakai yt-dlp best-effort pada mode gratis. Foto/video ditampilkan di halaman Roti jika media berhasil diekstrak.
-- **Sorotan:** memerlukan penyedia yang telah dikonfigurasi dan memiliki endpoint Sorotan. Tanpa penyedia tersebut, Roti menampilkan bahwa sumber native belum tersedia.
+Urutan Profil:
+1. AnonyIG REST API jika `ANONYIG_API_TOKEN` tersedia.
+2. Instagram web profile.
+3. Bibliogram.
+4. yt-dlp sebagai best-effort.
 
-Tidak ada dropdown pilihan mesin pencarian. Modul Ultimate Profile Hunter yang hanya menyiapkan link eksternal sudah dihapus dari alur UI.
+Urutan Story/Sorotan:
+1. AnonyIG REST API jika `ANONYIG_API_TOKEN` tersedia.
+2. Fallback Story lama yang memang aktif/terkonfigurasi.
+
+AnonyIG REST API dipanggil melalui `POST https://scraperapi.to/scrape/instagram-scraper/{method}` dengan header `Authorization: Bearer ...`. Token hanya dibaca server-side dari Environment Variables Netlify. Method yang dipakai adalah `userInfo`, `posts`, `stories`, `highlights`, dan `highlightStories`.
+
+## Scramjet dan situs viewer
+
+Scramjet adalah proxy browser untuk membuka halaman web. Ia bukan layanan data JSON; halaman lintas-domain tidak dapat dibaca oleh JavaScript Roti tanpa dukungan API atau pesan khusus dari situs tersebut. Karena itu menu browser Scramjet tidak lagi menjadi jalur pencarian utama dan service Scramjet tidak diperlukan untuk Profil/Story/Sorotan native.
+
+Sebagian besar URL viewer yang dikirim pengguna adalah formulir web. Roti tidak mengirim username ke semua situs secara tersembunyi atau mengikis HTML mereka. Integrasi dilakukan lewat API yang mendokumentasikan endpoint JSON.
 
 ## Batasan
 
-Instagram dapat membatasi IP server, meminta autentikasi, mengubah endpoint, atau tidak menyediakan konten tertentu. Akun privat, Close Friends, dan konten yang telah kedaluwarsa tidak dijanjikan bisa diambil. Roti tidak membuat statistik atau media palsu. Bila semua sumber gagal, Roti menampilkan pesan error yang menjelaskan bahwa data belum diterima.
+- API AnonyIG memerlukan token. Paket gratis yang dipublikasikan mencantumkan 1.000 request/bulan dan rate limit 2 request/detik; cek status dan harga terbaru di console penyedia.
+- Akun privat, Close Friends, dan konten yang tidak tersedia secara publik tidak dapat diakses.
+- Story yang sudah kedaluwarsa tidak dijanjikan bisa diambil.
+- Jika semua sumber gagal, Roti menampilkan status gagal; tidak membuat statistik, profil, maupun media palsu.
 
-## Fitur lain
+## Aktivasi
 
-Download Instagram/TikTok, kartu profil TikTok, penampil carousel TikTok, dan pemantauan akun tetap dipertahankan.
-
-## Pengujian
-
-`npm run check` dan `npm test` memeriksa sintaks, jalur pemanggilan API profil/story/sorotan, tampilan hasil native, serta tes fitur TikTok. Tes lokal tidak membuktikan Instagram akan selalu menerima permintaan dari deployment Netlify.
+Ikuti `ANONYIG-API-SETUP.md`. Setelah token tersimpan di Environment Variables Netlify dan situs di-deploy ulang, `/.netlify/functions/api?a=ping` harus menunjukkan `env.ANONYIG_API_TOKEN: true`.

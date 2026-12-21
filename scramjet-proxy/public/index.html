@@ -24,11 +24,16 @@
     #sj-frame{width:100%;height:min(72vh,780px);min-height:500px;border:1px solid #393149;border-radius:16px;background:white}
     #status{color:#d9c8ff;font-size:13px}.warning{color:#bdb4d2;font-size:12px;margin:12px 2px}
     @media(max-width:560px){body{padding:10px}.bar{flex-wrap:wrap}.bar input{flex-basis:100%}#sj-frame{height:68vh;min-height:440px}}
+    body.embedded{padding:0;background:transparent}
+    body.embedded .top,body.embedded #address-form,body.embedded .tools,body.embedded .sites,body.embedded .warning{display:none!important}
+    body.embedded main{max-width:none;margin:0;padding:0}
+    body.embedded #sj-frame{display:block;width:100%;height:580px;min-height:420px;border:0;border-radius:12px}
+    @media(max-width:560px){body.embedded #sj-frame{height:520px;min-height:380px}}
   </style>
 </head>
 <body>
 <main>
-  <header class="top"><div><h1>Roti Manis · Browser Scramjet</h1><p class="sub">Pilih situs viewer Instagram publik, lalu masukkan username pada situs yang terbuka.</p></div></header>
+  <header class="top"><div><h1>Roti Manis · Browser Scramjet</h1><p class="sub">Roti mengendalikan browser ini untuk membuka viewer publik, mengisi username, menekan pencarian, lalu mengirim hasil yang terbaca kembali ke halaman Roti.</p></div></header>
   <form class="bar" id="address-form">
     <button type="button" class="alt" id="back" aria-label="Kembali">‹</button>
     <button type="button" class="alt" id="forward" aria-label="Maju">›</button>

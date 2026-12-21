@@ -6,13 +6,13 @@ const html = await readFile(new URL('../public/index.html', import.meta.url), 'u
 // The former link-only Hunter must not intercept Instagram searches.
 assert.doesNotMatch(html, /ig-profile-hunter\.js|RotiInstagramHunter|showInstagramHunter|Empat tujuan pencarian telah disiapkan/);
 assert.match(html, /profileData\(S\.p,q\)/);
-assert.match(html, /api\(\{a:'story',p:S\.p,q\}\)/);
-assert.match(html, /api\(\{a:'highlights',p:'instagram',q\}\)/);
 assert.match(html, /showProfile\(await profileData\(S\.p,q\)\)/);
 assert.match(html, /function showInstagramMedia\(result, title\)/);
 assert.match(html, /function mediaGrid\(items, title\)/);
-assert.match(html, /Mengambil data profil/);
-assert.match(html, /Profil Instagram belum berhasil dimuat/);
+assert.match(html, /Mengambil data profil TikTok/);
 assert.doesNotMatch(html, /tautan layanan dalam satu hasil/);
+assert.match(html, /runScramjetSearch\(q,mode\)/);
+assert.match(html, /showScramjetResults\(batch,q,mode\)/);
+assert.match(html, /Scramjet akan membuka situs viewer yang terdaftar/);
 
-console.log('Instagram native UI tests passed: profile/story/highlights call the Roti backend and render returned data in-app.');
+console.log('Instagram UI tests passed: profile/story/highlights are sent to Scramjet and results render inside Roti.');

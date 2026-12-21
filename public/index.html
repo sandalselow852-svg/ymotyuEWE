@@ -70,6 +70,19 @@ input:focus{border-color:var(--red);box-shadow:0 0 0 4px rgba(225,29,46,.12)}
 .sj-site-actions .btn{font-size:12px;padding:8px 10px;flex:1}
 .sj-frame{width:100%;height: min(78dvh,850px);min-height:560px;border:1px solid var(--ln);border-radius:16px;background:var(--bg);margin-top:14px}
 .sj-warning{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--bg);color:var(--mu);font-size:13px}
+.sj-auto-shell{margin-top:22px;padding:14px;background:var(--card);border:1px solid var(--ln);border-radius:20px}
+.sj-auto-shell[hidden]{display:none}
+.sj-auto-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.sj-auto-title{font-weight:700;font-size:16px}
+.sj-auto-status{font-size:13px;color:var(--mu);margin-top:6px}
+.sj-auto-track{height:7px;background:var(--ln);border-radius:99px;overflow:hidden;margin-top:10px}
+.sj-auto-track>i{display:block;width:0;height:100%;background:var(--red);transition:width .2s ease}
+.sj-auto-frame{display:block;width:100%;height:min(64dvh,640px);min-height:440px;border:1px solid var(--ln);border-radius:14px;background:var(--bg);margin-top:12px}
+.sj-auto-results{display:grid;gap:8px;margin-top:10px}
+.sj-auto-result{padding:10px 12px;background:var(--bg);border:1px solid var(--ln);border-radius:12px;font-size:13px}
+.sj-auto-result b{display:block;margin-bottom:3px}
+.sj-auto-result .ok{color:#16803c}.sj-auto-result .bad{color:var(--mu)}
+@media(max-width:480px){.sj-auto-shell{padding:10px}.sj-auto-frame{height:58dvh;min-height:400px}}
 @media(max-width:480px){.sj-sites{grid-template-columns:1fr}.sj-config{flex-direction:column;align-items:stretch}.sj-frame{height:72dvh;min-height:480px}}
 .ig-note{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--bg);color:var(--mu);font-size:14px}
 .stats{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}.stats b{display:block;font-size:17px}
@@ -106,6 +119,13 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
 <div class="seg" id="qs"></div>
 <div class="box"><input id="q" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" id="go">Cari</button></div>
 <p class="hint" id="hint"></p>
+<section class="sj-auto-shell" id="sj-auto-shell" hidden aria-live="polite">
+  <div class="sj-auto-head"><div><div class="sj-auto-title">Otak pencarian Scramjet</div><div class="sj-auto-status" id="sj-auto-status">Menyiapkan browser otomatis…</div></div><button class="btn ghost" id="sj-auto-cancel" type="button">Hentikan</button></div>
+  <div class="sj-auto-track"><i id="sj-auto-progress"></i></div>
+  <div class="sj-auto-results" id="sj-auto-results"></div>
+  <iframe class="sj-auto-frame" id="sj-auto-frame" title="Browser Scramjet otomatis di dalam Roti Manis" referrerpolicy="strict-origin-when-cross-origin" allow="clipboard-read; clipboard-write; autoplay; fullscreen"></iframe>
+  <p class="sj-warning">Roti mengisi dan mengirim formulir pencarian publik secara otomatis di browser Scramjet. Situs dapat menolak otomasi, meminta CAPTCHA/login, atau tidak menyediakan data. Roti tidak menerobos pembatasan dan hanya menampilkan hasil yang benar-benar terbaca.</p>
+</section>
 <div id="out" aria-live="polite"></div>
 
 <section>
@@ -147,32 +167,9 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
 const $=s=>document.querySelector(s);
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){k==='class'?e.className=a[k]:k.startsWith('on')?e.addEventListener(k.slice(2),a[k]):e.setAttribute(k,a[k])}c.flat().forEach(x=>x!=null&&e.append(x));return e};
 const PL={tiktok:'TikTok',instagram:'Instagram',lain:'Lainnya'};
-const MD={download:'Download',profil:'Profil',story:'Story',sorotan:'Sorotan',pantau:'Pantau',viewer:'Viewer Scramjet'};
-const MODES={tiktok:['download','profil','story','pantau'],instagram:['download','profil','story','sorotan','pantau','viewer'],lain:['download']};
-const HINT={tiktok:{download:'Tempel link video atau foto TikTok',profil:'Username TikTok, contoh: rmikrnwn',story:'Username TikTok',pantau:'Username TikTok yang mau dipantau'},instagram:{download:'Tempel link Reel, foto, atau video Instagram',profil:'Username atau link profil Instagram',story:'Username Instagram',sorotan:'Username, link profil, atau link Sorotan Instagram',pantau:'Username Instagram yang mau dipantau',viewer:'Masukkan username IG (contoh: namaakun), lalu pilih situs viewer'},lain:{download:'Tempel link X (Twitter) atau Pinterest'}};
-const IG_VIEWERS=[
-  {name:'AnonyIG Story',desc:'Story, profil, postingan publik',url:'https://anonyig.com/id1/'},
-  {name:'AnonyIG Profile',desc:'Pencarian profil Instagram',url:'https://anonyig.com/id1/instagram-viewer/'},
-  {name:'Insta Stories Viewer',desc:'Story Instagram publik',url:'https://insta-stories-viewer.com/id/'},
-  {name:'StoriesIG.info',desc:'Viewer Story dan profil',url:'https://storiesig.info/id8XD/'},
-  {name:'Snapgram Story',desc:'Anonymous Story Viewer',url:'https://www.snapgram.io/id/anonymous-instagram-story-viewer/'},
-  {name:'Snapgram Downloader',desc:'Unduh Story Instagram publik',url:'https://www.snapgram.io/id/instagram-story-downloader/'},
-  {name:'IGExport',desc:'Story downloader; gunakan sesuai ketentuan situs',url:'https://igexport.com/id/ig-story-download/'},
-  {name:'IQSaved',desc:'Instagram Story Viewer',url:'https://iqsaved.com/id/instagram-story-viewer/'},
-  {name:'Path Social',desc:'Instagram Story Viewer',url:'https://www.pathsocial.com/id/free-instagram-tools/instagram-story-viewer/'},
-  {name:'AnonyViewer',desc:'Viewer profil dan Story publik',url:'https://anonyviewer.com/id'},
-  {name:'StoriesIG.com',desc:'Viewer berbasis web',url:'https://storiesig.com/id1'},
-  {name:'FastDL',desc:'Instagram viewer / downloader',url:'https://fastdl.app/id3gF/instagram-anonymously-viewer'},
-  {name:'Imginn',desc:'Viewer Instagram',url:'https://imginn.com/'},
-  {name:'Dolphin Radar',desc:'Anonymous Story Viewer',url:'https://www.dolphinradar.com/anonymous-instagram-story-viewer'},
-  {name:'Anonystoryviewer',desc:'Story viewer; periksa reputasi situs sebelum dipakai',url:'https://anonystoryviewer.com/id/'},
-  {name:'Anonystory',desc:'Viewer Story Instagram',url:'https://anonystory.com/'},
-  {name:'AnonyIG.io',desc:'Viewer Instagram',url:'https://anonyig.io/'},
-  {name:'Insnoop',desc:'Viewer Instagram',url:'https://insnoop.com/'},
-  {name:'Inviziogram',desc:'Viewer dan downloader Instagram',url:'https://inviziogram.com/'},
-  {name:'AnonStories',desc:'Viewer Story publik',url:'https://anonstories.org/'}
-];
-const SCRAMJET_DEFAULT='https://roti-manis-scramjet.onrender.com';
+const MD={download:'Download',profil:'Profil',story:'Story',sorotan:'Sorotan',pantau:'Pantau'};
+const MODES={tiktok:['download','profil','story','pantau'],instagram:['download','profil','story','sorotan','pantau'],lain:['download']};
+const HINT={tiktok:{download:'Tempel link video atau foto TikTok',profil:'Username TikTok, contoh: rmikrnwn',story:'Username TikTok',pantau:'Username TikTok yang mau dipantau'},instagram:{download:'Tempel link Reel, foto, atau video Instagram',profil:'Username atau link profil Instagram',story:'Username Instagram',sorotan:'Username, link profil, atau link Sorotan Instagram',pantau:'Username Instagram yang mau dipantau'},lain:{download:'Tempel link X (Twitter) atau Pinterest'}};
 const QS={nowm:'Tanpa watermark',wm:'Dengan watermark',mp3:'MP3 saja'};
 const S={p:'tiktok',m:'download',q:'nowm'};
 const img=(s,c)=>h('img',{src:s||'',class:c||'',referrerpolicy:'no-referrer',loading:'lazy',alt:''});
@@ -188,10 +185,108 @@ function draw(){
   seg($('#qs'),Object.assign({},QS,S.p==='tiktok'?{}:{nowm:'Video / foto'}),qk,S.q,k=>{S.q=k;draw()});
   const igLookup=S.p==='instagram'&&['profil','story','sorotan'].includes(S.m);
   $('#q').placeholder=HINT[S.p][S.m];
-  $('#hint').textContent=dq?'':S.m==='pantau'?'Hanya data publik. Daftar disimpan di browsermu sendiri.':S.p==='instagram'&&S.m==='viewer'?'Pilih situs viewer lalu buka di browser Scramjet. Hanya konten publik.':(igLookup?'Masukkan username Instagram. Roti mencoba mengambil data profil, Story, atau Sorotan publik dan menampilkannya di sini.':'Pencarian tidak membutuhkan login Instagram.');
-  $('#go').textContent=dq?'Download':S.m==='pantau'?'Pantau':S.m==='viewer'?'Pilih Viewer':'Cari';
+  $('#hint').textContent=dq?'':S.m==='pantau'?'Hanya data publik. Daftar disimpan di browsermu sendiri.':(igLookup?'Masukkan username Instagram. Scramjet akan membuka situs viewer yang terdaftar, mengisi kolom pencarian dan membaca hasil publik yang tersedia, lalu mengirimkannya kembali ke Roti.':'Pencarian tidak membutuhkan login Instagram.');
+  $('#go').textContent=dq?'Download':S.m==='pantau'?'Pantau':'Cari';
 }
 const API='/.netlify/functions/api';let DIRECT=false;
+const SCRAMJET_SERVICE_URL='https://roti-manis-scramjet.onrender.com/?embed=1';
+let sjReady=false,sjFrameBooted=false,sjWaiters=[],sjPending=null,sjSequence=0;
+const sjShell=$('#sj-auto-shell'),sjFrame=$('#sj-auto-frame'),sjStatus=$('#sj-auto-status'),sjProgress=$('#sj-auto-progress'),sjResults=$('#sj-auto-results');
+function sjStatusText(text){if(sjStatus)sjStatus.textContent=text}
+function sjProgressValue(index,total){if(sjProgress)sjProgress.style.width=(total?Math.min(100,index/total*100):0)+'%'}
+function sjResultLine(result){
+  const row=h('div',{class:'sj-auto-result'});
+  const name=h('b',{},result.site||'Sumber viewer');
+  const state=h('span',{class:result.ok?'ok':'bad'},result.ok?'Hasil ditemukan':(result.message||result.status||'Tidak ada hasil'));
+  row.append(name,state);sjResults?.prepend(row);
+}
+function sjHandleMessage(event){
+  if(!sjFrame||event.source!==sjFrame.contentWindow||!event.data||event.data.channel!=='roti-scramjet')return;
+  const data=event.data;
+  if(data.type==='ready'){
+    sjReady=true;sjWaiters.splice(0).forEach(resolve=>resolve());return;
+  }
+  if(!sjPending||data.jobId!==sjPending.jobId)return;
+  if(data.type==='started'){
+    sjPending.total=data.total||0;sjStatusText('Menelusuri '+data.total+' situs viewer untuk @'+sjPending.username+'…');return;
+  }
+  if(data.type==='progress'){
+    sjPending.index=data.index||0;sjPending.site=data.site||'';
+    sjProgressValue(sjPending.index,data.total||sjPending.total);
+    sjStatusText('Situs '+sjPending.index+'/'+(data.total||sjPending.total)+': '+sjPending.site+' — '+(data.status||'memproses'));
+    return;
+  }
+  if(data.type==='site-action'){
+    sjStatusText((data.site||'Situs')+': '+(data.action||'otomasi berjalan'));return;
+  }
+  if(data.type==='site-result'){
+    sjPending.results.push(data.result);sjResultLine(data.result);
+    return;
+  }
+  if(data.type==='complete'){
+    sjProgressValue(data.total||sjPending.total,data.total||sjPending.total);
+    sjStatusText('Selesai: '+(data.found||0)+' situs mengembalikan hasil cocok dari '+(data.total||0)+' situs.');
+    const done=sjPending;sjPending=null;clearTimeout(done.timer);done.resolve({results:done.results,total:data.total||done.total,found:data.found||0});return;
+  }
+  if(data.type==='error'){
+    const pending=sjPending;sjPending=null;
+    if(pending){clearTimeout(pending.timer);pending.reject(new Error(data.message||'Scramjet gagal.'))}
+  }
+}
+window.addEventListener('message',sjHandleMessage);
+function ensureScramjetReady(){
+  if(!sjFrameBooted){sjFrameBooted=true;sjFrame.src=SCRAMJET_SERVICE_URL}
+  if(sjReady)return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const timeout=setTimeout(()=>reject(new Error('Browser Scramjet tidak mengirim sinyal siap. Periksa service Render roti-manis-scramjet.')),75000);
+    sjWaiters.push(()=>{clearTimeout(timeout);resolve()});
+  });
+}
+async function runScramjetSearch(query,mode){
+  sjShell.hidden=false;sjResults.replaceChildren();sjProgressValue(0,1);sjStatusText('Menghubungkan ke browser Scramjet…');
+  await ensureScramjetReady();
+  if(sjPending)throw new Error('Pencarian Scramjet sebelumnya masih berjalan.');
+  const jobId='roti-'+Date.now()+'-'+(++sjSequence);
+  return await new Promise((resolve,reject)=>{
+    const pending={jobId,username:handleOf(query),mode,results:[],total:0,resolve,reject,timer:null};
+    pending.timer=setTimeout(()=>{
+      if(sjPending!==pending)return;
+      sjPending=null;reject(new Error('Otomasi Scramjet melewati batas waktu. Situs yang belum selesai tidak akan dianggap berhasil.'));
+    },330000);
+    sjPending=pending;
+    sjFrame.contentWindow.postMessage({channel:'roti-scramjet-parent',type:'auto-search',jobId,username:pending.username,mode},'*');
+  });
+}
+function showScramjetResults(batch,query,mode){
+  const results=(batch.results||[]).filter(item=>item&&item.ok);
+  if(!results.length){
+    const details=(batch.results||[]).slice(0,20).map(item=>h('p',{class:'mu',style:'margin:5px 0'},(item.site||'Situs')+': '+(item.message||item.status||'tidak ada hasil')));
+    $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},'Belum ada hasil Instagram yang bisa diverifikasi'),h('p',{class:'ig-note'},'Scramjet sudah mencoba '+(batch.total||0)+' situs. Tidak ada yang mengembalikan profil/media yang cocok. Situs dapat mengubah formulir, memblokir browser proxy, atau meminta verifikasi. Roti tidak membuat profil/statistik palsu.'),...details));
+    return;
+  }
+  const stats={};
+  for(const item of results)for(const [key,value] of Object.entries(item.stats||{})){if(value!==null&&value!==undefined&&!(key in stats))stats[key]=value}
+  const media=[];const seen=new Set();
+  for(const item of results)for(const mediaItem of item.media||[]){if(mediaItem.url&&!seen.has(mediaItem.url)){seen.add(mediaItem.url);media.push(mediaItem)}}
+  const first=results[0];
+  const profileCard=h('div',{class:'card'},
+    h('div',{class:'row'},first.avatar?img(first.avatar,'av'):h('div',{class:'av',style:'display:grid;place-items:center;background:var(--ln);font-weight:700'},'IG'),h('div',{},h('p',{class:'t'},first.name||query),h('div',{class:'mu'},'@'+handleOf(query)+' · hasil dari '+results.length+' sumber'))),
+    first.summary?h('p',{class:'mu',style:'margin:12px 0 0;white-space:normal'},first.summary.slice(0,900)):null,
+    Object.keys(stats).length?h('div',{class:'stats'},Object.entries(stats).map(([key,value])=>h('div',{},h('b',{},fmt(value)),h('span',{class:'mu'},key)))):null,
+    h('p',{class:'mu',style:'margin-top:10px'},'Sumber: '+results.map(item=>item.site).join(' · '))
+  );
+  const blocks=[profileCard];
+  if(media.length)blocks.push(h('div',{class:'card'},h('p',{class:'t'},'Media yang terbaca'),h('p',{class:'mu'},media.length+' media publik dari halaman viewer yang berhasil dimuat'),mediaGrid(media,'Instagram')));
+  for(const item of results){
+    const links=(item.postLinks||[]).slice(0,5).map(url=>h('a',{href:url,target:'_blank',rel:'noopener noreferrer',class:'mu',style:'display:block;overflow-wrap:anywhere'},url));
+    blocks.push(h('div',{class:'card'},h('p',{class:'t'},item.site),h('p',{class:'mu'},'Halaman sumber dibaca otomatis oleh Scramjet.'),...links));
+  }
+  $('#out').replaceChildren(...blocks);
+}
+$('#sj-auto-cancel').addEventListener('click',()=>{
+  if(sjPending){sjFrame.contentWindow?.postMessage({channel:'roti-scramjet-parent',type:'cancel'},'*');const pending=sjPending;sjPending=null;clearTimeout(pending.timer);pending.resolve({results:pending.results,total:pending.total,found:pending.results.filter(item=>item.ok).length,cancelled:true})}
+  sjStatusText('Pencarian dihentikan.');
+});
 async function direct(p){
   const tw=async x=>{const r=await fetch('https://www.tikwm.com/api'+x);const j=await r.json();if(j.code!==0)throw new Error(j.msg||'TikTok tidak merespons');return j.data};
   const ab=u=>u&&u.startsWith('/')?'https://www.tikwm.com'+u:u;
@@ -361,58 +456,6 @@ function showStory(result, title){
   showInstagramMedia(result,title||'Story');
 }
 
-function showScramjetViewers(rawUsername){
-  const username=String(rawUsername||'').trim().replace(/^@/,'').replace(/^https?:\/\/(www\.)?instagram\.com\//i,'').split(/[/?#]/)[0];
-  const stored=(()=>{try{return localStorage.getItem('rm_scramjet_proxy')||SCRAMJET_DEFAULT}catch{return SCRAMJET_DEFAULT}})();
-  const endpoint=h('input',{type:'url',value:stored,placeholder:'https://alamat-scramjet.onrender.com',autocomplete:'off',spellcheck:'false','aria-label':'Alamat server Scramjet'});
-  const status=h('span',{class:'mu'},'Server Scramjet: '+stored);
-  const frame=h('iframe',{class:'sj-frame',title:'Browser Instagram Scramjet',loading:'lazy',allow:'clipboard-read; clipboard-write; fullscreen; autoplay',referrerpolicy:'strict-origin-when-cross-origin'});
-  const frameWrap=h('div',{});
-  const baseUrl=()=>{
-    let u;try{u=new URL(endpoint.value.trim())}catch{throw new Error('Alamat Scramjet belum valid. Gunakan URL HTTPS Render yang sudah di-deploy.')}
-    if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw new Error('Alamat Scramjet harus berupa alamat HTTPS tanpa username, password, query, atau hash.');
-    return u.origin;
-  };
-  const launch=(provider,newTab=false)=>{
-    try{
-      const base=baseUrl();
-      const target=new URL(base+'/');
-      target.searchParams.set('goto',provider.url);
-      if(username)target.searchParams.set('username',username);
-      if(newTab){window.open(target.toString(),'_blank','noopener,noreferrer');return}
-      frame.src=target.toString();frame.style.display='block';
-      status.textContent='Memuat '+provider.name+' melalui Scramjet…';
-      frame.scrollIntoView({behavior:'smooth',block:'start'});
-    }catch(e){status.textContent=e.message||'Alamat Scramjet tidak valid.'}
-  };
-  const save=h('button',{class:'btn ghost',type:'button',onclick:()=>{
-    try{const base=baseUrl();endpoint.value=base;openService.href=base;localStorage.setItem('rm_scramjet_proxy',base);status.textContent='Alamat Scramjet tersimpan: '+base}
-    catch(e){status.textContent=e.message||'Alamat tidak valid.'}
-  }},'Simpan server');
-  const openService=h('a',{class:'btn',href:stored,target:'_blank',rel:'noopener noreferrer'},'Buka Scramjet di tab baru');
-  const cards=IG_VIEWERS.map(provider=>h('div',{class:'sj-site'},
-    h('div',{class:'sj-site-name'},provider.name),
-    h('p',{class:'sj-site-desc'},provider.desc),
-    h('div',{class:'sj-site-actions'},
-      h('button',{class:'btn',type:'button',onclick:()=>launch(provider,false)},'Muat di sini'),
-      h('a',{class:'btn ghost',href:provider.url,target:'_blank',rel:'noopener noreferrer'},'Buka langsung')
-    )
-  ));
-  $('#out').replaceChildren(
-    h('div',{class:'card'},
-      h('p',{class:'t'},'Instagram Viewer dengan Scramjet'),
-      h('p',{class:'mu'},username?'Username yang akan kamu cari: @'+username:'Masukkan username Instagram pada kolom di atas, lalu pilih salah satu viewer.'),
-      h('p',{class:'ig-note'},'Scramjet memuat situs viewer di browser terpisah. Setelah situs terbuka, tempel username ke kolom pencarian situs tersebut. Roti tidak membaca isi halaman lintas-domain menjadi data profil native.'),
-      h('div',{class:'sj-config'},endpoint,save,openService),
-      status,
-      h('div',{class:'sj-sites'},cards),
-      h('div',{class:'sj-warning'},'Gunakan hanya untuk akun dan konten publik. Jangan masukkan password Instagram, kode OTP, cookie, atau data login ke situs viewer pihak ketiga. Akun privat dan Close Friends tetap tidak dapat diakses.'),
-      frameWrap
-    )
-  );
-  frameWrap.append(frame);
-}
-
 function showProfile(d){
   const u=d.user;
   const profileUrl=S.p==='tiktok'?'https://www.tiktok.com/@'+encodeURIComponent(u.handle):'https://www.instagram.com/'+encodeURIComponent(u.handle)+'/';
@@ -422,7 +465,7 @@ function showProfile(d){
       h('button',{class:'btn',onclick:()=>go()},'Coba lagi'),
       h('button',{class:'btn ghost',onclick:()=>{S.m='story';draw();$('#q').value=u.handle||'';go()}},'Cari Story')
     ):null;
-    $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},'Profil Instagram belum berhasil dimuat'),h('p',{class:'ig-note'},note),h('p',{class:'mu'},'Roti sudah memanggil backend profil, tetapi belum menerima data yang dapat diverifikasi. Tidak akan ditampilkan profil atau statistik palsu.'),actions));
+    $('#out').replaceChildren(h('div',{class:'card'},h('p',{class:'t'},'Profil Instagram belum berhasil dimuat'),h('p',{class:'ig-note'},note),h('p',{class:'mu'},'Roti sudah memanggil mesin data, tetapi belum menerima profil yang dapat diverifikasi. Tidak akan ditampilkan profil atau statistik palsu. Periksa status mesin Scramjet dan situs viewer yang didaftarkan untuk pencarian otomatis.'),actions));
     return;
   }
   $('#out').replaceChildren(h('div',{class:'card'},h('div',{class:'row'},img(u.avatar,'av'),h('div',{},h('p',{class:'t'},(u.name||u.handle)+(u.verified?' ✓':'')),h('div',{class:'mu'},'@'+u.handle+(u.priv?' · privat':'')))),
@@ -457,30 +500,27 @@ async function go(){
   const q=$('#q').value.trim();if(!q)return msg('Isi dulu ya.');
   const b=$('#go');b.disabled=true;const t=b.textContent;b.replaceChildren(h('span',{class:'spin'}));
   try{
-    if(S.p==='instagram'&&S.m==='viewer'){
-      showScramjetViewers(q);
-    }
-    else if(S.m==='download'){
+    if(S.m==='download'){
         let result=await api({a:'video',q,mp3:S.q==='mp3'&&S.p!=='tiktok'?'1':''});
       if(result.run)result=await finishJob(result,'mediap','Mengambil media Instagram');
       showVideo(result);
     }
     else if(S.m==='pantau'){await watchAdd(S.p,q);$('#q').value=''}
+    else if(S.p==='instagram'&&['profil','story','sorotan'].includes(S.m)){
+      const mode=S.m==='profil'?'profile':S.m==='story'?'story':'highlights';
+      msg('Mengirim pencarian @'+handleOf(q)+' ke mesin Scramjet…');
+      const batch=await runScramjetSearch(q,mode);
+      showScramjetResults(batch,q,mode);
+    }
     else if(S.m==='profil'){
-      msg('Mengambil data profil '+(S.p==='instagram'?'Instagram':'TikTok')+'…');
+      msg('Mengambil data profil TikTok…');
       showProfile(await profileData(S.p,q));
     }
     else if(S.m==='story'){
-      msg('Mengambil Story '+(S.p==='instagram'?'Instagram':'TikTok')+'…');
+      msg('Mengambil Story TikTok…');
       let result=await api({a:'story',p:S.p,q});
-      if(result.run)result=await finishJob(result,'storyp','Mengambil Story '+(S.p==='instagram'?'Instagram':'TikTok'));
-      showStory(result,'Story '+(S.p==='instagram'?'Instagram':'TikTok'));
-    }
-    else if(S.p==='instagram'&&S.m==='sorotan'){
-      msg('Mengambil Sorotan Instagram…');
-      let result=await api({a:'highlights',p:'instagram',q});
-      if(result.run)result=await finishJob(result,'highlightsp','Mengambil Sorotan Instagram');
-      showInstagramMedia(result,'Sorotan Instagram');
+      if(result.run)result=await finishJob(result,'storyp','Mengambil Story TikTok');
+      showStory(result,'Story TikTok');
     }
   }catch(e){msg(e.message||'Terjadi kesalahan saat memproses permintaan.',true)}
   finally{b.disabled=false;b.textContent=t}

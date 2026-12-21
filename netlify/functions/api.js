@@ -2,10 +2,11 @@
 // Env opsional: COBALT_API_URL, COBALT_API_KEY, APIFY_TOKEN, INSTAGRAPI_API_URL, INSTAGRAPI_API_KEY
 // Cadangan Instagram: yt-dlp open-source (build GitHub otomatis), Instagrapi/Apify opsional, dan Bibliogram best-effort.
 const ytdlp = require("./ytdlp");
+const instagramProviders = require("./instagram-providers");
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const json = (code, obj) => ({ statusCode: code, headers: { "content-type": "application/json", "cache-control": "no-store" }, body: JSON.stringify(obj) });
 const fail = (msg, code = 400) => json(code, { error: msg });
-const VERSI = "2026-12-21r-roti-instagram-native-ui-fix";
+const VERSI = "2026-12-21r-roti-anonyig-engine";
 function isHostOrSubdomain(host, roots) {
   const value = String(host || '').toLowerCase().replace(/\.$/, '');
   return roots.some((root) => value === root || value.endsWith('.' + root));
@@ -602,6 +603,16 @@ async function profile(platform, u, provider = "auto") {
     if (!process.env.INSTAGRAPI_API_URL || !process.env.INSTAGRAPI_API_KEY) throw new Error("Layanan Instagrapi belum dikonfigurasi di server Roti Manis.");
     return instagrapiRequest("profile", { username: u });
   }
+  // The AnonyIG REST API is a structured JSON provider. When configured, use
+  // it before Instagram's shared Netlify egress IP so a 429 there does not
+  // prevent the profile from loading in Roti's native result cards.
+  let anonyigError = null;
+  if (platform === "instagram" && process.env.ANONYIG_API_TOKEN && ["auto", "anonyig"].includes(provider)) {
+    try { return await instagramProviders.anonyigProfile(u); }
+    catch (error) { anonyigError = error; console.warn("AnonyIG profil:", error.message); }
+  } else if (platform === "instagram" && provider === "anonyig") {
+    throw new Error("ANONYIG_API_TOKEN belum dipasang di Environment Variables Netlify.");
+  }
   if (platform === "tiktok") {
     try {
       const [i, p] = await Promise.all([tikwm("/user/info?unique_id=" + encodeURIComponent(u)), tikwm("/user/posts?count=18&cursor=0&unique_id=" + encodeURIComponent(u)).catch(() => ({}))]);
@@ -651,7 +662,7 @@ async function profile(platform, u, provider = "auto") {
     return {
       user: { handle: u, name: "@" + u, avatar: "", bio: "", verified: false, priv: false, stats: {} },
       posts: [], officialOnly: true, source: "dibatasi Instagram",
-      notice: "Instagram sedang membatasi permintaan server (429). Mesin Roti menghentikan percobaan otomatis agar tidak memperpanjang pembatasan. Coba lagi nanti atau gunakan sumber yang memang sudah kamu hubungkan.",
+      notice: "Instagram sedang membatasi permintaan server (429). Mesin Roti menghentikan percobaan otomatis agar tidak memperpanjang pembatasan. " + (process.env.ANONYIG_API_TOKEN ? "AnonyIG API juga belum mengembalikan profil: " + (anonyigError?.message || "tidak ada data terverifikasi") : "Untuk mengaktifkan mesin data alternatif, pasang ANONYIG_API_TOKEN di Environment Variables Netlify. Token API bukan password Instagram.") + " Coba lagi nanti setelah sumber siap.",
     };
   }
   if (publicResult) {
@@ -689,7 +700,7 @@ async function profile(platform, u, provider = "auto") {
     posts: [],
     officialOnly: true,
     source: "semua sumber publik tidak tersedia",
-    notice: "Mesin Roti sudah mencoba sumber publik yang tersedia (Instagram, Bibliogram, lalu yt-dlp), tetapi belum mendapat data yang dapat diverifikasi. Profil asli tetap bisa dibuka langsung di Instagram.",
+    notice: "Mesin Roti sudah mencoba sumber publik yang tersedia (AnonyIG API bila dikonfigurasi, Instagram, Bibliogram, lalu yt-dlp), tetapi belum mendapat data yang dapat diverifikasi. " + (!process.env.ANONYIG_API_TOKEN ? "Pasang ANONYIG_API_TOKEN di Environment Variables Netlify untuk mengaktifkan sumber JSON alternatif. " : "") + "Profil asli tetap bisa dibuka langsung di Instagram.",
   };
 }
 
@@ -750,6 +761,13 @@ async function story(platform, input, provider = "auto") {
   const u = handleOf(raw);
   if (!u) throw new Error("Isi username dulu");
   if (!/^[\w.]{1,30}$/.test(u)) throw new Error("Username Instagram tidak valid.");
+  const errors = [];
+  if (process.env.ANONYIG_API_TOKEN && ["auto", "anonyig"].includes(provider)) {
+    try { return await instagramProviders.anonyigStories(u); }
+    catch (error) { errors.push("AnonyIG: " + error.message); }
+  } else if (provider === "anonyig") {
+    throw new Error("ANONYIG_API_TOKEN belum dipasang di Environment Variables Netlify.");
+  }
   if (provider === "apify") {
     if (!process.env.APIFY_TOKEN) throw new Error("Penyedia Apify dipilih, tetapi APIFY_TOKEN belum dipasang di Environment Variables Netlify.");
     return apifyStoryStart(u, "story");
@@ -758,7 +776,6 @@ async function story(platform, input, provider = "auto") {
     if (!process.env.INSTAGRAPI_API_URL || !process.env.INSTAGRAPI_API_KEY) throw new Error("Layanan Instagrapi belum dikonfigurasi di server Roti Manis.");
     return instagrapiRequest("stories", { username: u });
   }
-  const errors = [];
   // Best-effort public Story extraction through the yt-dlp binary bundled at
   // Netlify build time. This needs no additional key or Instagram login.
   // Instagram may still deny the request (for example HTTP 429); this is not
@@ -777,7 +794,7 @@ async function story(platform, input, provider = "auto") {
   // Paid or separately hosted providers run only after explicit selection above.
   return {
     unavailable: true,
-    note: "Story Instagram belum dapat diambil oleh mesin yang aktif. Instagram mungkin membatasi server (429), Story mungkin tidak tersedia, atau akun bukan publik. Roti Manis tidak akan membuka situs lain atau menampilkan hasil palsu. " + errors.join(" | "),
+    note: "Story Instagram belum dapat diambil oleh mesin yang aktif. Instagram mungkin membatasi server (429), Story mungkin tidak tersedia, atau akun bukan publik. " + (!process.env.ANONYIG_API_TOKEN ? "Pasang ANONYIG_API_TOKEN di Environment Variables Netlify untuk mengaktifkan sumber JSON alternatif. " : "") + "Roti Manis tidak akan membuka situs lain atau menampilkan hasil palsu. " + errors.join(" | "),
   };
 }
 
@@ -787,6 +804,13 @@ async function highlights(platform, input, provider = "auto") {
   const u = handleOf(input);
   if (!u) throw new Error("Masukkan username Instagram terlebih dahulu.");
   if (!/^[\w.]{1,30}$/.test(u)) throw new Error("Username Instagram tidak valid.");
+  const errors = [];
+  if (process.env.ANONYIG_API_TOKEN && ["auto", "anonyig"].includes(provider)) {
+    try { return await instagramProviders.anonyigHighlights(u); }
+    catch (error) { errors.push("AnonyIG: " + error.message); console.warn("AnonyIG Sorotan:", error.message); }
+  } else if (provider === "anonyig") {
+    throw new Error("ANONYIG_API_TOKEN belum dipasang di Environment Variables Netlify.");
+  }
   if (provider === "apify") {
     if (!process.env.APIFY_TOKEN) throw new Error("Penyedia Apify dipilih, tetapi APIFY_TOKEN belum dipasang di Environment Variables Netlify.");
     return apifyStoryStart(u, "highlights");
@@ -795,8 +819,7 @@ async function highlights(platform, input, provider = "auto") {
     if (!process.env.INSTAGRAPI_API_URL || !process.env.INSTAGRAPI_API_KEY) throw new Error("Layanan Instagrapi belum dikonfigurasi di server Roti Manis.");
     return instagrapiRequest("highlights", { username: u });
   }
-  const errors = [];
-  throw new Error("Mode gratis belum memiliki sumber Sorotan native yang stabil. Pilih Snapgram untuk membuka viewer di panel Roti, atau pilih penyedia berizin yang sudah dikonfigurasi. Tidak ada biaya provider yang dijalankan otomatis.");
+  throw new Error("Sorotan belum berhasil dimuat. " + (errors.join(" | ") || "Pasang ANONYIG_API_TOKEN untuk mengaktifkan sumber JSON AnonyIG, atau konfigurasi penyedia lain yang berizin."));
 }
 
 async function dl(u, name) {
@@ -867,15 +890,17 @@ exports.handler = async (event) => {
         instagram_public: true,
         bibliogram: true,
         ytdlp: ytdlp.hasYtDlp(),
+        anonyig_api: !!process.env.ANONYIG_API_TOKEN,
         apify: !!process.env.APIFY_TOKEN,
         instagrapi: !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY),
-        snapgram: true,
         anonyig_mcp: false,
         storiesig_mcp: false,
-        fastdl_api: false
+        fastdl_api: false,
+        viewer_forms_as_api: false
       },
       notes: {
-        automatic: "Profil: Instagram publik → Bibliogram → yt-dlp. Story: yt-dlp best-effort. Tidak mengirim username massal ke situs yang hanya menyediakan formulir web.",
+        automatic: "Profil: AnonyIG REST API (jika token dipasang) → Instagram publik → Bibliogram → yt-dlp. Story/Sorotan: AnonyIG REST API (jika token dipasang), lalu fallback yang tersedia. Hasil JSON ditampilkan native di Roti.",
+        anonyig_api: "REST API milik penyedia AnonyIG untuk data publik; bukan API resmi Meta/Instagram. Membutuhkan ANONYIG_API_TOKEN di Environment Variables Netlify. Token tidak dikirim ke browser.",
         anonyig_mcp: "MCP tersedia tetapi perlu proses sign-in/OAuth penyedia; belum tersambung ke Netlify.",
         storiesig_mcp: "MCP/OAuth tersedia dengan trial terbatas; REST API perlu akses penyedia.",
         fastdl_api: "API tersedia melalui akses/kontak penyedia; belum ada kredensial di server.",
@@ -889,11 +914,12 @@ exports.handler = async (event) => {
       ig_service_url: process.env.INSTAGRAPI_API_URL || "",
       env: {
         YTDLP: ytdlp.hasYtDlp(),
+        ANONYIG_API_TOKEN: !!process.env.ANONYIG_API_TOKEN,
         COBALT_API_URL: !!process.env.COBALT_API_URL,
         APIFY_TOKEN: !!process.env.APIFY_TOKEN,
         INSTAGRAPI: !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY),
         TIKTOK_STORY_FALLBACK: !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY),
-        IG_STORY_FALLBACK: ytdlp.hasYtDlp() || !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY) || !!process.env.APIFY_TOKEN,
+        IG_STORY_FALLBACK: !!process.env.ANONYIG_API_TOKEN || ytdlp.hasYtDlp() || !!(process.env.INSTAGRAPI_API_URL && process.env.INSTAGRAPI_API_KEY) || !!process.env.APIFY_TOKEN,
         MEDIA_CDN_ALLOWLIST: MEDIA_HOSTS.length
       }
     });
