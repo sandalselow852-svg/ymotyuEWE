@@ -59,40 +59,78 @@
 
   async function createWorkingTransport() {
     const failures = [];
-    if (!window.LibcurlTransport?.LibcurlClient) throw new Error("Library Libcurl tidak tersedia (/libcurl/index.js). Build Scramjet Netlify belum lengkap.");
+    if (!window.LibcurlTransport?.LibcurlClient) {
+      throw new Error("Library Libcurl tidak tersedia (/libcurl/index.js). Build Scramjet Netlify belum lengkap.");
+    }
 
-    for (const endpoint of WISP_ENDPOINTS) {
+    // Probe a small number of public relays concurrently. This avoids a long
+    // serial wait when several community endpoints are offline, while keeping
+    // connection fan-out limited to three public relays at a time.
+    const queue = [...WISP_ENDPOINTS];
+    const activeClients = new Set();
+    let winner = null;
+    let winnerEndpoint = "";
+
+    async function probe(endpoint) {
       let client;
       try {
+        if (winner) return;
         report("Menguji relay Wisp publik…", { endpoint });
         client = new window.LibcurlTransport.LibcurlClient({ websocket: endpoint });
+        activeClients.add(client);
         await Promise.race([
           client.init(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("inisialisasi transport melebihi 12 detik")), 12000))
+          new Promise((_, reject) => setTimeout(() => reject(new Error("inisialisasi transport melebihi 8 detik")), 8000))
         ]);
         if (client.ready === false) throw new Error("runtime Libcurl belum siap");
 
-        // Probe an ordinary HTTPS request through the relay. Accept a valid 2xx/3xx
-        // response with a non-empty body rather than depending on Example.com's text.
         const response = await client.request(
           new URL("https://example.com/"),
           "GET",
           null,
           [["accept", "text/html"]],
-          AbortSignal.timeout(9000)
+          AbortSignal.timeout(6000)
         );
         if (response.status < 200 || response.status >= 400) {
           throw new Error("uji HTTPS mengembalikan HTTP " + response.status);
         }
         const probeText = await new Response(response.body).text();
         if (!probeText || probeText.length < 40) throw new Error("uji HTTPS tidak mengembalikan isi halaman");
-        window.ROTI_ACTIVE_WISP = endpoint;
-        report("Relay Wisp terhubung.", { endpoint });
-        return client;
+
+        if (!winner) {
+          winner = client;
+          winnerEndpoint = endpoint;
+          window.ROTI_ACTIVE_WISP = endpoint;
+          report("Relay Wisp terhubung.", { endpoint });
+          // Close other concurrent probes; keep only the selected relay open.
+          for (const other of activeClients) {
+            if (other !== winner) {
+              try { other.close?.(); } catch {}
+            }
+          }
+        } else {
+          try { client.close?.(); } catch {}
+        }
       } catch (error) {
         try { client?.close?.(); } catch {}
         failures.push(endpoint + " — " + (error?.message || "gagal terhubung"));
+      } finally {
+        if (client) activeClients.delete(client);
       }
+    }
+
+    async function worker() {
+      while (!winner && queue.length) {
+        const endpoint = queue.shift();
+        await probe(endpoint);
+      }
+    }
+
+    await Promise.all([worker(), worker(), worker()]);
+    if (winner) {
+      // It may have been removed from the active set by its successful probe;
+      // the winning client remains available for the Scramjet controller.
+      return winner;
     }
     throw new Error("Semua relay Wisp publik gagal diuji. Coba lagi nanti atau ganti relay. Detail: " + failures.join(" | "));
   }

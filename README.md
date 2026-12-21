@@ -4,7 +4,7 @@ Roti Manis tetap menggunakan GitHub untuk source code dan Netlify untuk hosting 
 
 ## Alur Instagram
 
-1. Pengguna memasukkan username dari menu Instagram di Roti.
+1. Pengguna memasukkan username satu kali pada kolom pencarian Instagram di Roti.
 2. Netlify menyajikan panel browser Scramjet yang sudah dibangun sebagai file statis pada `/scramjet/`.
 3. Scramjet mencoba daftar endpoint Wisp publik secara otomatis. Setiap endpoint diuji dengan permintaan HTTPS melalui transport libcurl; endpoint yang gagal dilewati.
 4. Setelah transport berhasil, browser Scramjet membuka situs viewer, mengisi form username yang dikenali, dan menjalankan pencarian satu per satu.

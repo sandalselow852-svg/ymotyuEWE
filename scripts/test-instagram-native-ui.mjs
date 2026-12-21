@@ -13,6 +13,7 @@ assert.match(html, /Mengambil data profil TikTok/);
 assert.doesNotMatch(html, /tautan layanan dalam satu hasil/);
 assert.match(html, /runScramjetSearch\(q,mode\)/);
 assert.match(html, /showScramjetResults\(batch,q,mode\)/);
-assert.match(html, /Scramjet akan membuka situs viewer yang terdaftar/);
+assert.match(html, /Cukup isi username satu kali di Roti/);
+assert.match(html, /Scramjet akan menelusuri situs viewer yang tersedia secara otomatis/);
 
 console.log('Instagram UI tests passed: profile/story/highlights are sent to Scramjet and results render inside Roti.');
