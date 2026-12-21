@@ -315,7 +315,10 @@ async function automateCurrentPage(win, client, task) {
   finishTask(task, result);
 }
 
-class RotiAutoSearchPlugin extends $scramjetUtils.ManagedPlugin {
+// Dibuat setelah aset Scramjet dimuat oleh initBootstrap().
+let RotiAutoSearchPlugin;
+function defineAutoSearchPlugin() {
+RotiAutoSearchPlugin = class extends $scramjetUtils.ManagedPlugin {
   constructor() { super("roti-auto-search", []); }
   install(scramjetFrame) {
     super.install(scramjetFrame);
@@ -331,6 +334,8 @@ class RotiAutoSearchPlugin extends $scramjetUtils.ManagedPlugin {
       });
     });
   }
+}
+;
 }
 
 function finishTask(task, result) {
@@ -383,6 +388,7 @@ async function init() {
   try {
     if (typeof window.initBootstrap !== "function") throw new Error("Bootstrap Scramjet tidak ditemukan. File /scramjet/bootstrap-init.js tidak termuat.");
     controller = await initBootstrap();
+    defineAutoSearchPlugin();
     await controller.wait();
     const cachePlugin = new $scramjetUtils.HttpCachePlugin();
     const urlWatcher = new $scramjetUtils.UrlWatcherPlugin((url) => {
@@ -473,5 +479,7 @@ window.addEventListener("message", (event) => {
     if (activeTask) finishTask(activeTask, { ok: false, status: "cancelled", site: activeTask.site.name, message: "Pencarian dibatalkan." });
   }
 });
+
+init();
 
 init();

@@ -21,7 +21,7 @@ assert.match(html, /Aset Scramjet belum lengkap di Netlify/);
 assert.match(html, /asset-manifest\.json/);
 assert.match(shell, /id="sj-frame"/);
 assert.match(shell, /\/scramjet\/bootstrap-init\.js/);
-assert.match(app, /class RotiAutoSearchPlugin extends \$scramjetUtils\.ManagedPlugin/);
+assert.match(app, /RotiAutoSearchPlugin = class extends \$scramjetUtils\.ManagedPlugin/);
 assert.match(app, /scramjetFrame\.hooks\.init\.post/);
 assert.match(app, /findSearchField/);
 assert.match(app, /setInputValue/);
