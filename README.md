@@ -211,3 +211,32 @@ Setelah itu deploy ulang. Instagram tetap dapat meminta verifikasi atau membloki
 - Backend download hanya mengizinkan domain media yang dikenali/diizinkan; jangan menghapus validasi domain tersebut karena berisiko membuka SSRF.
 - Sebagian logika Bibliogram yang sudah ada merupakan snapshot proyek lama dan hanya fallback best-effort. Lisensi serta pemberitahuan ada di `BIBLIOGRAM-NOTICE.md`.
 - UI dipertahankan. File halaman sekarang berada di `public/index.html`; ubah konten developer di file itu bila memang diperlukan.
+
+
+## 10. Browser Instagram melalui Scramjet
+
+Paket ini menambahkan mode **Instagram → Viewer Scramjet**. Mode tersebut membuka halaman viewer yang kamu kirim melalui browser Scramjet, bukan mengubah halaman eksternal menjadi API. Mesin profil/Story native Roti tetap berjalan seperti sebelumnya.
+
+### Apa yang ditambahkan
+
+- Service terpisah `scramjet-proxy/` memakai `@mercuryworkshop/proxy-bootstrap` dan Wisp.
+- Service dideploy sebagai service Node terpisah di Render, karena Wisp membutuhkan koneksi WebSocket yang menetap dan tidak cocok dijalankan sebagai Netlify Function serverless.
+- Render blueprint menambahkan service `roti-manis-scramjet` dengan health check `/health`. URL bawaan yang dipakai UI Roti adalah `https://roti-manis-scramjet.onrender.com`. Bila Render memberi hostname lain, ubah kolom **Alamat server Scramjet** pada menu Viewer Scramjet dan tekan **Simpan server**.
+- Daftar viewer memuat AnonyIG, Insta Stories Viewer, StoriesIG, Snapgram, IGExport, IQSaved, Path Social, AnonyViewer, FastDL, Imginn, Dolphin Radar, Anonystoryviewer, Anonystory, AnonyIG.io, Insnoop, Inviziogram, dan AnonStories.
+- Wisp dibatasi ke HTTPS port 443, domain viewer yang didaftarkan, host Instagram/CDN yang dibutuhkan, serta menolak IP privat/loopback dan koneksi UDP.
+
+### Deploy
+
+1. Unggah seluruh isi ZIP ke root repository GitHub yang dipakai Netlify dan Render. Jangan mengunggah folder `scramjet-proxy` saja.
+2. Pastikan Render Blueprint membaca `render.yaml`, kemudian deploy service `roti-manis-scramjet`. Build command: `npm install --omit=dev`; start command: `npm start`.
+3. Setelah status service aktif, buka `https://roti-manis-scramjet.onrender.com/health`. Hasil yang benar adalah JSON dengan `ok: true`. Jika hostname Render berbeda, salin URL service tersebut.
+4. Deploy ulang situs Netlify dari repository yang sama.
+5. Buka Roti Manis → Instagram → Viewer Scramjet. Masukkan username, pilih situs, lalu masukkan username pada kolom milik situs viewer yang terbuka.
+
+### Batas penting
+
+Scramjet adalah browser/proxy web eksperimental, bukan API atau AI yang dapat membaca semua hasil halaman. Roti tidak bisa mengambil isi iframe lintas-domain secara otomatis menjadi kartu profil, Story, atau Highlight. Beberapa viewer mungkin menolak iframe/proxy, membutuhkan captcha, berubah alamat, membatasi IP, atau tidak tersedia. Bila panel tertanam gagal, tekan **Buka langsung** di situs yang dipilih atau gunakan **Buka Scramjet di tab baru**.
+
+Username hanya diteruskan sebagai teks yang dapat disalin; browser tidak memaksa form situs eksternal terisi karena tiap situs punya implementasi form sendiri. Gunakan akun/konten publik saja. Jangan pernah memasukkan password Instagram, OTP, session cookie, atau data login ke situs viewer pihak ketiga. Akun privat dan Close Friends tetap tidak didukung.
+
+**Lisensi:** Scramjet dan paket bootstrap upstream memakai AGPL-3.0-only; Wisp memakai LGPL-3.0-or-later. Lihat lisensi upstream dan distribusikan source perubahan Scramjet sesuai kewajiban AGPL saat menjalankannya sebagai layanan jaringan.

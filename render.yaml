@@ -14,3 +14,13 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         value: https://roti-manis.netlify.app
+
+  - type: web
+    name: roti-manis-scramjet
+    runtime: node
+    plan: free
+    rootDir: scramjet-proxy
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: commit

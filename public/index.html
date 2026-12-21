@@ -60,6 +60,17 @@ input:focus{border-color:var(--red);box-shadow:0 0 0 4px rgba(225,29,46,.12)}
 .post-viewer .btn{padding:10px 14px}
 .grid a.btn{position:absolute;left:6px;right:6px;bottom:6px;padding:7px;font-size:13px;border-radius:10px}
 .ig-embed-frame{display:block;width:100%;min-height:720px;border:0;border-radius:14px;background:#fff;margin-top:14px}
+.sj-config{display:flex;gap:8px;align-items:center;margin-top:12px}
+.sj-config input{font-size:14px;padding:11px 12px}
+.sj-sites{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:14px}
+.sj-site{min-width:0;padding:12px;background:var(--bg);border:1px solid var(--ln);border-radius:14px}
+.sj-site-name{font-weight:650;font-size:14px;line-height:1.3}
+.sj-site-desc{font-size:12px;color:var(--mu);margin:5px 0 10px}
+.sj-site-actions{display:flex;gap:6px;flex-wrap:wrap}
+.sj-site-actions .btn{font-size:12px;padding:8px 10px;flex:1}
+.sj-frame{width:100%;height: min(78dvh,850px);min-height:560px;border:1px solid var(--ln);border-radius:16px;background:var(--bg);margin-top:14px}
+.sj-warning{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--bg);color:var(--mu);font-size:13px}
+@media(max-width:480px){.sj-sites{grid-template-columns:1fr}.sj-config{flex-direction:column;align-items:stretch}.sj-frame{height:72dvh;min-height:480px}}
 .ig-note{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:var(--bg);color:var(--mu);font-size:14px}
 .stats{display:flex;gap:18px;margin-top:8px;flex-wrap:wrap}.stats b{display:block;font-size:17px}
 
@@ -136,9 +147,32 @@ footer a{color:var(--red);font-weight:700;text-decoration:none}
 const $=s=>document.querySelector(s);
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const k in a){k==='class'?e.className=a[k]:k.startsWith('on')?e.addEventListener(k.slice(2),a[k]):e.setAttribute(k,a[k])}c.flat().forEach(x=>x!=null&&e.append(x));return e};
 const PL={tiktok:'TikTok',instagram:'Instagram',lain:'Lainnya'};
-const MD={download:'Download',profil:'Profil',story:'Story',sorotan:'Sorotan',pantau:'Pantau'};
-const MODES={tiktok:['download','profil','story','pantau'],instagram:['download','profil','story','sorotan','pantau'],lain:['download']};
-const HINT={tiktok:{download:'Tempel link video atau foto TikTok',profil:'Username TikTok, contoh: rmikrnwn',story:'Username TikTok',pantau:'Username TikTok yang mau dipantau'},instagram:{download:'Tempel link Reel, foto, atau video Instagram',profil:'Username atau link profil Instagram',story:'Username Instagram',sorotan:'Username, link profil, atau link Sorotan Instagram',pantau:'Username Instagram yang mau dipantau'},lain:{download:'Tempel link X (Twitter) atau Pinterest'}};
+const MD={download:'Download',profil:'Profil',story:'Story',sorotan:'Sorotan',pantau:'Pantau',viewer:'Viewer Scramjet'};
+const MODES={tiktok:['download','profil','story','pantau'],instagram:['download','profil','story','sorotan','pantau','viewer'],lain:['download']};
+const HINT={tiktok:{download:'Tempel link video atau foto TikTok',profil:'Username TikTok, contoh: rmikrnwn',story:'Username TikTok',pantau:'Username TikTok yang mau dipantau'},instagram:{download:'Tempel link Reel, foto, atau video Instagram',profil:'Username atau link profil Instagram',story:'Username Instagram',sorotan:'Username, link profil, atau link Sorotan Instagram',pantau:'Username Instagram yang mau dipantau',viewer:'Masukkan username IG (contoh: namaakun), lalu pilih situs viewer'},lain:{download:'Tempel link X (Twitter) atau Pinterest'}};
+const IG_VIEWERS=[
+  {name:'AnonyIG Story',desc:'Story, profil, postingan publik',url:'https://anonyig.com/id1/'},
+  {name:'AnonyIG Profile',desc:'Pencarian profil Instagram',url:'https://anonyig.com/id1/instagram-viewer/'},
+  {name:'Insta Stories Viewer',desc:'Story Instagram publik',url:'https://insta-stories-viewer.com/id/'},
+  {name:'StoriesIG.info',desc:'Viewer Story dan profil',url:'https://storiesig.info/id8XD/'},
+  {name:'Snapgram Story',desc:'Anonymous Story Viewer',url:'https://www.snapgram.io/id/anonymous-instagram-story-viewer/'},
+  {name:'Snapgram Downloader',desc:'Unduh Story Instagram publik',url:'https://www.snapgram.io/id/instagram-story-downloader/'},
+  {name:'IGExport',desc:'Story downloader; gunakan sesuai ketentuan situs',url:'https://igexport.com/id/ig-story-download/'},
+  {name:'IQSaved',desc:'Instagram Story Viewer',url:'https://iqsaved.com/id/instagram-story-viewer/'},
+  {name:'Path Social',desc:'Instagram Story Viewer',url:'https://www.pathsocial.com/id/free-instagram-tools/instagram-story-viewer/'},
+  {name:'AnonyViewer',desc:'Viewer profil dan Story publik',url:'https://anonyviewer.com/id'},
+  {name:'StoriesIG.com',desc:'Viewer berbasis web',url:'https://storiesig.com/id1'},
+  {name:'FastDL',desc:'Instagram viewer / downloader',url:'https://fastdl.app/id3gF/instagram-anonymously-viewer'},
+  {name:'Imginn',desc:'Viewer Instagram',url:'https://imginn.com/'},
+  {name:'Dolphin Radar',desc:'Anonymous Story Viewer',url:'https://www.dolphinradar.com/anonymous-instagram-story-viewer'},
+  {name:'Anonystoryviewer',desc:'Story viewer; periksa reputasi situs sebelum dipakai',url:'https://anonystoryviewer.com/id/'},
+  {name:'Anonystory',desc:'Viewer Story Instagram',url:'https://anonystory.com/'},
+  {name:'AnonyIG.io',desc:'Viewer Instagram',url:'https://anonyig.io/'},
+  {name:'Insnoop',desc:'Viewer Instagram',url:'https://insnoop.com/'},
+  {name:'Inviziogram',desc:'Viewer dan downloader Instagram',url:'https://inviziogram.com/'},
+  {name:'AnonStories',desc:'Viewer Story publik',url:'https://anonstories.org/'}
+];
+const SCRAMJET_DEFAULT='https://roti-manis-scramjet.onrender.com';
 const QS={nowm:'Tanpa watermark',wm:'Dengan watermark',mp3:'MP3 saja'};
 const S={p:'tiktok',m:'download',q:'nowm'};
 const img=(s,c)=>h('img',{src:s||'',class:c||'',referrerpolicy:'no-referrer',loading:'lazy',alt:''});
@@ -154,8 +188,8 @@ function draw(){
   seg($('#qs'),Object.assign({},QS,S.p==='tiktok'?{}:{nowm:'Video / foto'}),qk,S.q,k=>{S.q=k;draw()});
   const igLookup=S.p==='instagram'&&['profil','story','sorotan'].includes(S.m);
   $('#q').placeholder=HINT[S.p][S.m];
-  $('#hint').textContent=dq?'':S.m==='pantau'?'Hanya data publik. Daftar disimpan di browsermu sendiri.':(igLookup?'Masukkan username Instagram. Roti mencoba mengambil data profil, Story, atau Sorotan publik dan menampilkannya di sini.':'Pencarian tidak membutuhkan login Instagram.');
-  $('#go').textContent=dq?'Download':S.m==='pantau'?'Pantau':'Cari';
+  $('#hint').textContent=dq?'':S.m==='pantau'?'Hanya data publik. Daftar disimpan di browsermu sendiri.':S.p==='instagram'&&S.m==='viewer'?'Pilih situs viewer lalu buka di browser Scramjet. Hanya konten publik.':(igLookup?'Masukkan username Instagram. Roti mencoba mengambil data profil, Story, atau Sorotan publik dan menampilkannya di sini.':'Pencarian tidak membutuhkan login Instagram.');
+  $('#go').textContent=dq?'Download':S.m==='pantau'?'Pantau':S.m==='viewer'?'Pilih Viewer':'Cari';
 }
 const API='/.netlify/functions/api';let DIRECT=false;
 async function direct(p){
@@ -327,6 +361,58 @@ function showStory(result, title){
   showInstagramMedia(result,title||'Story');
 }
 
+function showScramjetViewers(rawUsername){
+  const username=String(rawUsername||'').trim().replace(/^@/,'').replace(/^https?:\/\/(www\.)?instagram\.com\//i,'').split(/[/?#]/)[0];
+  const stored=(()=>{try{return localStorage.getItem('rm_scramjet_proxy')||SCRAMJET_DEFAULT}catch{return SCRAMJET_DEFAULT}})();
+  const endpoint=h('input',{type:'url',value:stored,placeholder:'https://alamat-scramjet.onrender.com',autocomplete:'off',spellcheck:'false','aria-label':'Alamat server Scramjet'});
+  const status=h('span',{class:'mu'},'Server Scramjet: '+stored);
+  const frame=h('iframe',{class:'sj-frame',title:'Browser Instagram Scramjet',loading:'lazy',allow:'clipboard-read; clipboard-write; fullscreen; autoplay',referrerpolicy:'strict-origin-when-cross-origin'});
+  const frameWrap=h('div',{});
+  const baseUrl=()=>{
+    let u;try{u=new URL(endpoint.value.trim())}catch{throw new Error('Alamat Scramjet belum valid. Gunakan URL HTTPS Render yang sudah di-deploy.')}
+    if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw new Error('Alamat Scramjet harus berupa alamat HTTPS tanpa username, password, query, atau hash.');
+    return u.origin;
+  };
+  const launch=(provider,newTab=false)=>{
+    try{
+      const base=baseUrl();
+      const target=new URL(base+'/');
+      target.searchParams.set('goto',provider.url);
+      if(username)target.searchParams.set('username',username);
+      if(newTab){window.open(target.toString(),'_blank','noopener,noreferrer');return}
+      frame.src=target.toString();frame.style.display='block';
+      status.textContent='Memuat '+provider.name+' melalui Scramjet…';
+      frame.scrollIntoView({behavior:'smooth',block:'start'});
+    }catch(e){status.textContent=e.message||'Alamat Scramjet tidak valid.'}
+  };
+  const save=h('button',{class:'btn ghost',type:'button',onclick:()=>{
+    try{const base=baseUrl();endpoint.value=base;openService.href=base;localStorage.setItem('rm_scramjet_proxy',base);status.textContent='Alamat Scramjet tersimpan: '+base}
+    catch(e){status.textContent=e.message||'Alamat tidak valid.'}
+  }},'Simpan server');
+  const openService=h('a',{class:'btn',href:stored,target:'_blank',rel:'noopener noreferrer'},'Buka Scramjet di tab baru');
+  const cards=IG_VIEWERS.map(provider=>h('div',{class:'sj-site'},
+    h('div',{class:'sj-site-name'},provider.name),
+    h('p',{class:'sj-site-desc'},provider.desc),
+    h('div',{class:'sj-site-actions'},
+      h('button',{class:'btn',type:'button',onclick:()=>launch(provider,false)},'Muat di sini'),
+      h('a',{class:'btn ghost',href:provider.url,target:'_blank',rel:'noopener noreferrer'},'Buka langsung')
+    )
+  ));
+  $('#out').replaceChildren(
+    h('div',{class:'card'},
+      h('p',{class:'t'},'Instagram Viewer dengan Scramjet'),
+      h('p',{class:'mu'},username?'Username yang akan kamu cari: @'+username:'Masukkan username Instagram pada kolom di atas, lalu pilih salah satu viewer.'),
+      h('p',{class:'ig-note'},'Scramjet memuat situs viewer di browser terpisah. Setelah situs terbuka, tempel username ke kolom pencarian situs tersebut. Roti tidak membaca isi halaman lintas-domain menjadi data profil native.'),
+      h('div',{class:'sj-config'},endpoint,save,openService),
+      status,
+      h('div',{class:'sj-sites'},cards),
+      h('div',{class:'sj-warning'},'Gunakan hanya untuk akun dan konten publik. Jangan masukkan password Instagram, kode OTP, cookie, atau data login ke situs viewer pihak ketiga. Akun privat dan Close Friends tetap tidak dapat diakses.'),
+      frameWrap
+    )
+  );
+  frameWrap.append(frame);
+}
+
 function showProfile(d){
   const u=d.user;
   const profileUrl=S.p==='tiktok'?'https://www.tiktok.com/@'+encodeURIComponent(u.handle):'https://www.instagram.com/'+encodeURIComponent(u.handle)+'/';
@@ -371,7 +457,10 @@ async function go(){
   const q=$('#q').value.trim();if(!q)return msg('Isi dulu ya.');
   const b=$('#go');b.disabled=true;const t=b.textContent;b.replaceChildren(h('span',{class:'spin'}));
   try{
-    if(S.m==='download'){
+    if(S.p==='instagram'&&S.m==='viewer'){
+      showScramjetViewers(q);
+    }
+    else if(S.m==='download'){
         let result=await api({a:'video',q,mp3:S.q==='mp3'&&S.p!=='tiktok'?'1':''});
       if(result.run)result=await finishJob(result,'mediap','Mengambil media Instagram');
       showVideo(result);
