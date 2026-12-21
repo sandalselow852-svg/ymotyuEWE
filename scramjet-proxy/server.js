@@ -1,7 +1,18 @@
 import http from "node:http";
 import express from "express";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { bootstrap } from "@mercuryworkshop/proxy-bootstrap";
 import { server as wisp } from "@mercuryworkshop/wisp-js/server";
+
+const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const PUBLIC_DIR = path.join(ROOT_DIR, "public");
+const INDEX_FILE = path.join(PUBLIC_DIR, "index.html");
+
+// Fail at startup with a useful Render log instead of serving a misleading 404
+// if the service was deployed with the wrong root directory or incomplete files.
+await fs.access(INDEX_FILE);
 
 // Scramjet is deliberately limited to HTTPS and a known list of public viewer
 // sites plus Instagram/CDN hosts. Do not enable private or loopback IP access.
@@ -29,19 +40,44 @@ wisp.options.stream_limit_per_host = 12;
 const { routeRequest, routeUpgrade } = await bootstrap({ transport: "libcurl" });
 const app = express();
 app.disable("x-powered-by");
-app.get("/health", (_req, res) => res.status(200).json({ ok: true, service: "roti-manis-scramjet", transport: "libcurl-wisp" }));
+
+app.get("/health", (_req, res) => res.status(200).json({
+  ok: true,
+  service: "roti-manis-scramjet",
+  transport: "libcurl-wisp",
+  browser: true
+}));
+
+// Scramjet's own runtime files must be served before the app's static files.
 app.use((req, res, next) => {
   if (routeRequest(req, res)) return;
   next();
 });
-app.use(express.static("public", {
+
+// Use paths anchored to this file, not process.cwd(). Render can change the
+// working directory based on rootDir; relative static paths caused the UI to
+// fall through to the generic Not Found handler on some deployments.
+app.get("/", (_req, res, next) => {
+  res.sendFile(INDEX_FILE, (error) => {
+    if (error) next(error);
+  });
+});
+app.use(express.static(PUBLIC_DIR, {
   etag: true,
   maxAge: "1h",
+  index: "index.html",
   setHeaders(res, filePath) {
     if (filePath.endsWith(".js")) res.setHeader("Content-Type", "application/javascript; charset=utf-8");
   }
 }));
-app.use((_req, res) => res.status(404).send("Not found"));
+app.use((req, res) => res.status(404).type("text/plain").send(
+  `Not Found: ${req.method} ${req.path}. Browser UI is at / and health check is at /health.`
+));
+app.use((error, _req, res, _next) => {
+  console.error("HTTP request failed", error);
+  if (res.headersSent) return;
+  res.status(500).type("text/plain").send("Scramjet service error. Check the Render service logs.");
+});
 
 const server = http.createServer(app);
 server.on("upgrade", (req, socket, head) => {
@@ -57,5 +93,5 @@ server.on("upgrade", (req, socket, head) => {
 
 const port = Number(process.env.PORT || 3030);
 server.listen(port, "0.0.0.0", () => {
-  console.log(`Roti Manis Scramjet listening on ${port}`);
+  console.log(`Roti Manis Scramjet listening on ${port}; public UI: ${INDEX_FILE}`);
 });

@@ -17,6 +17,9 @@ assert.match(proxyApp, /Hanya URL HTTPS yang diizinkan/);
 assert.match(proxyServer, /allow_private_ips = false/);
 assert.match(proxyServer, /allow_loopback_ips = false/);
 assert.match(proxyServer, /port_whitelist = \[443\]/);
+assert.match(proxyServer, /fileURLToPath/);
+assert.match(proxyServer, /app\.get\("\/"/);
+assert.match(proxyServer, /PUBLIC_DIR/);
 assert.match(render, /name: roti-manis-scramjet/);
 
 console.log('Scramjet Instagram viewer UI and service checks passed.');

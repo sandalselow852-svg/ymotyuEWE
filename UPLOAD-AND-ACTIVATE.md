@@ -33,3 +33,7 @@ Paket baru menambahkan service Scramjet terpisah di Render. Ini diperlukan karen
 6. Jika alamat Render yang diberikan berbeda dari `https://roti-manis-scramjet.onrender.com`, ganti kolom alamat server pada menu tersebut dan tekan **Simpan server**.
 
 **Catatan:** viewer eksternal harus menerima permintaan dan bisa dimuat melalui Scramjet. Tidak semua situs menjamin dukungan proxy/iframe. Username hanya ditampilkan agar mudah disalin; tempel username ke formulir situs viewer. Jangan masukkan password, OTP, atau cookie Instagram pada situs pihak ketiga.
+
+## Jika muncul Not Found
+
+Gunakan panduan `RENDER-NOT-FOUND-FIX.md` yang disertakan dalam ZIP ini. Khususnya, periksa `/health` dan `/` pada **URL Render aktual** yang tertera di Dashboard; hostname bawaan di UI Roti dapat perlu diganti dengan URL service yang sebenarnya.
