@@ -50,7 +50,25 @@ try {
   await fs.copyFile(path.join(ROOT, 'scramjet-proxy/public/bootstrap-init.js'), path.join(SCRAMJET_PUBLIC, 'bootstrap-init.js'));
   await fs.writeFile(path.join(PUBLIC, 'sw.js'), swSource(), 'utf8');
 
-  console.log('Scramjet static assets are ready for Netlify. No proxy server is started by this build.');
+  // Fail the Netlify build instead of publishing a half-installed browser.
+  const requiredAssets = [
+    'scramjet/index.html', 'scramjet/app.js', 'scramjet/bootstrap-init.js',
+    'scramjet/scramjet.js', 'scramjet/scramjet.wasm',
+    'controller/controller.api.js', 'controller/controller.inject.js',
+    'controller/controller.sw.js', 'utils/scramjet-utils.js', 'libcurl/index.js', 'sw.js'
+  ];
+  const manifest = [];
+  for (const relativePath of requiredAssets) {
+    const absolutePath = path.join(PUBLIC, relativePath);
+    const stat = await fs.stat(absolutePath);
+    if (!stat.isFile() || stat.size < 100) {
+      throw new Error(`Scramjet asset is missing or unexpectedly small: public/${relativePath}`);
+    }
+    manifest.push({ path: '/' + relativePath.replaceAll(path.sep, '/'), bytes: stat.size });
+  }
+  await fs.writeFile(path.join(SCRAMJET_PUBLIC, 'asset-manifest.json'), JSON.stringify({ ok: true, assets: manifest }, null, 2) + '\n', 'utf8');
+
+  console.log(`Verified ${manifest.length} Scramjet static assets. No proxy server is started by this build.`);
 } catch (error) {
   console.error('Failed to prepare Scramjet static assets:', error);
   process.exitCode = 1;

@@ -47,6 +47,11 @@ function sendToRoti(type, data = {}) {
   window.parent.postMessage({ channel: "roti-scramjet", type, ...data }, "*");
 }
 
+window.addEventListener("roti-scramjet-stage", (event) => {
+  sendToRoti("stage", event.detail || {});
+  if (event.detail?.stage) say(event.detail.stage);
+});
+
 function allowedUrl(value) {
   let url;
   try { url = new URL(value); } catch { throw new Error("URL tidak valid."); }
@@ -376,6 +381,7 @@ async function runAutomaticSearch(username, mode, jobId) {
 
 async function init() {
   try {
+    if (typeof window.initBootstrap !== "function") throw new Error("Bootstrap Scramjet tidak ditemukan. File /scramjet/bootstrap-init.js tidak termuat.");
     controller = await initBootstrap();
     await controller.wait();
     const cachePlugin = new $scramjetUtils.HttpCachePlugin();
@@ -401,7 +407,7 @@ async function init() {
   } catch (error) {
     console.error("Scramjet initialization failed", error);
     say("Scramjet gagal dimulai: " + (error.message || error));
-    sendToRoti("error", { message: error.message || "Scramjet gagal dimulai." });
+    sendToRoti("error", { message: error.message || "Scramjet gagal dimulai.", stage: window.ROTI_SCRAMJET_STAGE || "inisialisasi" });
   }
 }
 

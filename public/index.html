@@ -203,12 +203,16 @@ function sjResultLine(result){
 function sjHandleMessage(event){
   if(!sjFrame||event.source!==sjFrame.contentWindow||!event.data||event.data.channel!=='roti-scramjet')return;
   const data=event.data;
+  if(data.type==='stage'){
+    if(data.stage)sjStatusText(data.stage+(data.endpoint?' '+data.endpoint:''));
+    return;
+  }
   if(data.type==='ready'){
     sjReady=true;if(data.wisp)sjStatusText('Scramjet siap melalui relay publik '+data.wisp+'.');sjWaiters.splice(0).forEach(waiter=>{clearTimeout(waiter.timer);waiter.resolve()});return;
   }
   if(data.type==='error'&&!sjPending){
     const error=new Error(data.message||'Scramjet gagal dimulai.');
-    sjStatusText('Scramjet gagal: '+error.message);
+    sjStatusText('Scramjet gagal pada tahap '+(data.stage||'inisialisasi')+': '+error.message);
     sjWaiters.splice(0).forEach(waiter=>{clearTimeout(waiter.timer);waiter.reject(error)});
     return;
   }
@@ -240,12 +244,36 @@ function sjHandleMessage(event){
   }
 }
 window.addEventListener('message',sjHandleMessage);
-function ensureScramjetReady(){
-  if(!sjFrameBooted){sjFrameBooted=true;sjFrame.src=SCRAMJET_SERVICE_URL}
-  if(sjReady)return Promise.resolve();
-  return new Promise((resolve,reject)=>{
+async function checkScramjetAssets(){
+  const required=['/scramjet/app.js','/scramjet/bootstrap-init.js','/scramjet/scramjet.js','/scramjet/scramjet.wasm','/controller/controller.api.js','/controller/controller.inject.js','/controller/controller.sw.js','/utils/scramjet-utils.js','/libcurl/index.js','/sw.js'];
+  const missing=[];
+  await Promise.all(required.map(async path=>{
+    try{const response=await fetch(path,{method:'HEAD',cache:'no-store'});if(!response.ok)missing.push(path+' (HTTP '+response.status+')')}
+    catch(error){missing.push(path+' ('+(error.message||'gagal diakses')+')')}
+  }));
+  try{
+    const manifestResponse=await fetch('/scramjet/asset-manifest.json',{cache:'no-store'});
+    if(!manifestResponse.ok)missing.push('/scramjet/asset-manifest.json (HTTP '+manifestResponse.status+')');
+    else{const manifest=await manifestResponse.json();if(manifest.ok!==true||!Array.isArray(manifest.assets)||manifest.assets.length<10)missing.push('/scramjet/asset-manifest.json (manifest tidak lengkap)')}
+  }catch(error){missing.push('/scramjet/asset-manifest.json ('+(error.message||'gagal dibaca')+')')}
+  if(missing.length)throw new Error('Aset Scramjet belum lengkap di Netlify: '+missing.join(', ')+'. Ini berarti proses build belum membuat browser Scramjet dengan lengkap. Periksa Deploy log Netlify pada bagian npm run build.');
+}
+async function ensureScramjetReady(){
+  if(sjReady)return;
+  if(!sjFrameBooted){
+    sjStatusText('Memeriksa aset browser Scramjet di Netlify…');
+    await checkScramjetAssets();
+    sjFrameBooted=true;
+    sjFrame.src=SCRAMJET_SERVICE_URL;
+  }
+  return await new Promise((resolve,reject)=>{
     const waiter={resolve,reject,timer:null};
-    waiter.timer=setTimeout(()=>{sjWaiters=sjWaiters.filter(item=>item!==waiter);reject(new Error('Browser Scramjet tidak mengirim sinyal siap. Periksa aset Netlify dan apakah ada relay Wisp publik yang aktif.'))},75000);
+    waiter.timer=setTimeout(()=>{
+      sjWaiters=sjWaiters.filter(item=>item!==waiter);
+      let detail='';
+      try{detail=sjFrame.contentDocument?.body?.innerText?.trim().slice(0,240)||''}catch{}
+      reject(new Error('Browser Scramjet termuat tetapi belum siap. '+(detail?'Pesan browser: '+detail:'Periksa tahap terakhir yang tampil di status Scramjet, terutama koneksi relay Wisp.')));
+    },45000);
     sjWaiters.push(waiter);
   });
 }
