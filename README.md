@@ -1,121 +1,83 @@
-# Roti Manis — mesin pencarian Instagram otomatis berbasis Scramjet
+# Roti Manis — Scramjet statis + Wisp publik
 
-## Cara kerja yang sekarang dipasang
+Roti Manis tetap menggunakan GitHub untuk source code dan Netlify untuk hosting website serta Netlify Functions. **Tidak ada service Render, Cloudflare Worker, VPS, atau server hosting tambahan yang harus dibuat oleh pemilik proyek.**
 
-Untuk pencarian Instagram Profil, Story, dan Sorotan, Roti meneruskan username ke browser Scramjet yang ditanam langsung di halaman Roti. Browser itu membuka seluruh 20 situs viewer yang didaftarkan satu per satu, mencari kolom username secara otomatis, mengisi username, menekan tombol pencarian, menunggu halaman hasil, lalu membaca teks/media publik yang benar-benar muncul. Hasil yang cocok dikirim kembali lewat `postMessage` dan ditampilkan sebagai kartu di Roti.
+## Alur Instagram
 
-Ini adalah otomasi DOM deterministik di halaman browser Scramjet, bukan AI model bahasa dan bukan kursor sistem operasi sungguhan. Ia tidak meminta pengguna menempel username di setiap situs. Scramjet sendiri adalah proxy/instrumentasi browser eksperimental; plugin Roti memakai hook `frame.hooks.init.post` untuk berinteraksi dengan dokumen viewer yang sedang dimuat. Rujukan: https://github.com/MercuryWorkshop/scramjet.
+1. Pengguna memasukkan username dari menu Instagram di Roti.
+2. Netlify menyajikan panel browser Scramjet yang sudah dibangun sebagai file statis pada `/scramjet/`.
+3. Scramjet mencoba daftar endpoint Wisp publik secara otomatis. Setiap endpoint diuji dengan permintaan HTTPS melalui transport libcurl; endpoint yang gagal dilewati.
+4. Setelah transport berhasil, browser Scramjet membuka situs viewer, mengisi form username yang dikenali, dan menjalankan pencarian satu per satu.
+5. Hasil yang berhasil dibaca dan cocok dengan username dikirim kembali ke halaman Roti lewat `postMessage`.
 
-Situs yang meminta login, password, OTP, CAPTCHA, verifikasi manusia, memblokir proxy, atau tidak mempunyai form yang dikenali akan dilewati. Roti tidak menembus pembatasan. Tidak semua viewer menjamin endpoint/form stabil, jadi hasil kosong dari satu atau semua situs tetap mungkin. Nama situs dan teks yang dibaca tidak otomatis berarti hasil valid; Roti mengirim hasil hanya jika username cocok dan ada media/statistik/link yang terlihat.
+Otomasi ini memakai DOM browser, bukan AI model bahasa dan bukan kursor mouse sistem operasi. CAPTCHA, login, pembatasan 403/429, halaman yang berubah, dan situs yang tidak menyediakan form yang dikenali akan dilewati. Hasil dari 20 situs tidak dijamin.
 
-Scramjet tidak memerlukan API token berbayar untuk memulai proses browser, tetapi Render/Netlify free tiers memiliki batas tidur/kuota dan situs viewer sendiri dapat memberlakukan biaya, iklan, rate limit, atau perubahan layanan. Tidak ada jaminan semua situs tetap gratis atau selalu aktif. Jangan kirim password, OTP, cookie, atau sesi Instagram.
+## Deploy
+
+1. Upload seluruh isi proyek ke root repository GitHub yang terhubung ke Netlify.
+2. Pastikan Netlify memakai Base directory kosong, Build command `npm run build`, Publish directory `public`, Functions directory `netlify/functions`, dan Node.js 22.
+3. Commit perubahan. Netlify akan menjalankan build secara otomatis.
+4. Build mengunduh binary yt-dlp dan paket browser Scramjet, lalu menyalin file runtime ke folder `public/` sebelum deploy.
+5. Setelah status Netlify `Published`, buka website Roti Manis dan coba menu Instagram.
+
+Tidak ada langkah membuat Blueprint Render atau mengisi kartu kredit pada platform hosting lain. Paket Scramjet dibangun saat Netlify menjalankan build, sehingga tidak perlu menambahkan folder `node_modules` ke GitHub.
+
+## Wisp publik
+
+Daftar endpoint yang dicoba di browser (urutan bisa berubah mengikuti file `scramjet-proxy/public/bootstrap-init.js`):
+
+- `wss://anura.pro`
+- `wss://webmc.xyz/api/wisp`
+- `wss://holyunblocker.org/wisp/`
+- `wss://fern.best/wisp/`
+- `wss://eu-central.wisp.q13x.com/`
+- `wss://se-asia.wisp.q13x.com/`
+- `wss://us-east.wisp.q13x.com`
+- `wss://wisp.webmc.xyz/`
+
+Alamat ini merupakan relay komunitas pihak ketiga, bukan layanan yang dikelola Roti. Daftarnya berasal dari diskusi komunitas Scramjet/Wisp dan bukan jaminan uptime. Browser menguji relay dengan request HTTPS sederhana sebelum memilihnya. Jika semua gagal, Scramjet menampilkan error dan pencarian tidak dilanjutkan.
+
+Relay publik tidak memiliki SLA dan dapat berubah, penuh, tidak kompatibel, atau berhenti beroperasi. Operator relay dapat melihat metadata koneksi dan domain tujuan. Jangan masukkan password Instagram, OTP, cookie, token, atau informasi rahasia. Gunakan hanya akun dan konten publik.
 
 ## Struktur penting
 
 ```text
 roti-manis/
-├── public/index.html
-├── netlify/
-│   └── functions/
-│       ├── api.js
-│       ├── instagram-providers.js
-│       ├── ytdlp.js
-│       └── vendor/                 # binary diunduh saat build
+├── public/
+│   ├── index.html
+│   └── sw.js                       # dibuat/ditimpa saat build
+├── scramjet-proxy/public/
+│   ├── index.html                  # template UI browser
+│   ├── app.js                      # otomasi form & pengumpulan hasil
+│   └── bootstrap-init.js           # pemilih relay Wisp publik
+├── netlify/functions/
 ├── scripts/
 │   ├── install-ytdlp.mjs
-│   ├── test-ytdlp.mjs
-│   ├── test-instagram-providers.mjs
-│   ├── test-instagram-provider-routes.mjs
-│   └── test-instagram-native-ui.mjs
-├── instagrapi-service/             # fallback opsional via Render
-├── render.yaml                    # Scramjet wajib + Instagram fallback opsional
+│   └── install-scramjet.mjs        # unduh runtime Scramjet saat build
 ├── netlify.toml
 └── package.json
 ```
 
-Unggah seluruh isi proyek ke root repository GitHub. Jangan hanya mengunggah `public/`, karena backend berada di `netlify/functions/`.
-
-## 1. Deploy ke Netlify
-
-1. Ekstrak ZIP dan unggah seluruh isi folder ke root repository GitHub yang terhubung ke Netlify.
-2. Commit/push ke branch produksi.
-3. Pastikan Base directory kosong (root), Build command `npm run build`, Publish directory `public`, Functions directory `netlify/functions`, dan Node.js 22.
-4. Jalankan deploy dari GitHub. Drag-and-drop statis tidak membangun Netlify Functions.
-
-Build menjalankan `scripts/install-ytdlp.mjs`, yang mengunduh binary yt-dlp rilis yang dipin dan memverifikasi checksum sebelum dipakai backend.
-
-## 2. Aktifkan mesin otomatis Scramjet
-
-1. Upload seluruh isi ZIP ke root repository GitHub yang terhubung ke Netlify.
-2. Di Render, buka **Blueprints → New Blueprint Instance**, pilih repository yang sama, lalu deploy service `roti-manis-scramjet` dari `render.yaml`.
-3. Pastikan service `roti-manis-scramjet` berjalan dan `https://roti-manis-scramjet.onrender.com/health` mengembalikan `ok: true`.
-4. Pastikan URL service Scramjet yang muncul di dashboard Render sama dengan `SCRAMJET_SERVICE_URL` di `public/index.html`. Jika berbeda, ubah konstanta tersebut ke URL service aktual dengan akhiran `/?embed=1`.
-5. Deploy ulang situs Netlify dari GitHub.
-6. Buka Roti → Instagram → Profil / Story / Sorotan, masukkan username publik, lalu tekan Cari. Scramjet akan tampil langsung di dalam panel Roti dan berjalan melewati daftar viewer otomatis.
-
-Pencarian dijalankan berurutan (bukan 20 permintaan bersamaan) untuk mengurangi beban situs. Setiap sumber memiliki batas waktu. CAPTCHA, login, verifikasi manusia, 403/429, dan halaman yang tidak dikenali tidak dilewati atau disiasati.
-
-### API JSON alternatif (opsional)
-
-Adapter AnonyIG REST API yang lama tetap ada untuk pengujian/integrasi pilihan, tetapi bukan persyaratan untuk mode Scramjet. Bila `ANONYIG_API_TOKEN` tidak dipasang, mode browser otomatis tetap dapat dijalankan. API AnonyIG adalah layanan pihak ketiga, bukan API resmi Meta/Instagram; periksa harga, kuota, dan ketentuan terbaru dari penyedianya sebelum digunakan.
-
-## 3. Tes backend dan pencarian
-
-Buka endpoint berikut dengan domain Netlify milikmu:
-
-```text
-https://DOMAIN-ROTI/.netlify/functions/api?a=ping
-https://DOMAIN-ROTI/.netlify/functions/api?a=igproviders
-```
-
-Untuk mode Scramjet, tes utama adalah `/health` service Render lalu lakukan pencarian dari UI Roti. Endpoint Netlify tetap dipakai oleh fitur backend lain.
-
-Pemeriksaan lokal:
+## Build dan tes lokal
 
 ```bash
+npm install
 npm run check
 npm test
+npm run build
 ```
 
-Tes adapter dan route memakai respons HTTP tiruan. Tes ini memeriksa integrasi kode, tetapi bukan bukti bahwa token akun AnonyIG valid atau server mereka sedang tersedia. Untuk hasil live diperlukan token nyata dan kuota yang cukup.
+`npm run build` membutuhkan akses internet saat build untuk mengunduh paket npm Scramjet dan binary yt-dlp. Aset hasil build akan muncul di `public/controller/`, `public/scramjet/`, `public/utils/`, `public/libcurl/`, dan `public/sw.js`.
 
-## 4. Layanan Instagram Python fallback (opsional)
+## Batasan
 
-`render.yaml` juga membuat `roti-manis-instagram-service`, yaitu layanan Python fallback tambahan. Service ini tidak diperlukan untuk Scramjet. Aktifkan hanya bila memang ingin menguji fallback tersebut:
+- Wisp publik adalah relay bersama yang dikelola pihak lain; Roti tidak bisa menjamin ketersediaannya.
+- Semua endpoint dicoba otomatis, tetapi daftar endpoint di komunitas bisa kedaluwarsa.
+- Situs viewer bisa mengganti desain, menambahkan CAPTCHA, memblokir trafik proxy, atau menerapkan batas gratis.
+- Roti hanya menampilkan data yang benar-benar terbaca dan cocok; tidak membuat statistik/profil palsu.
+- Akun privat dan Close Friends tidak dapat diakses.
+- AnonyIG REST API (bila dipakai oleh adapter opsional) bukan API resmi Meta/Instagram dan membutuhkan token terpisah. Jalur Scramjet publik tidak membutuhkan token itu.
 
-1. Buka Render → Blueprints → New Blueprint Instance dan hubungkan repository ini.
-2. Deploy service `roti-manis-instagram-service`.
-3. Salin URL HTTPS service dan nilai `SERVICE_API_KEY` yang dibuat Render.
-4. Masukkan `INSTAGRAPI_API_URL` dan `INSTAGRAPI_API_KEY` pada Environment Variables Netlify.
-5. Deploy ulang Netlify.
+## Lisensi
 
-Ikuti `instagrapi-service/README.md` untuk konfigurasi lebih lanjut. Jangan memasukkan password Instagram utama, cookie, atau sesi akun pribadi tanpa memahami risiko. Layanan fallback tetap tunduk pada izin akun dan batasan Instagram.
-
-Service Render `roti-manis-scramjet` sekarang wajib untuk otomasi browser yang ditanam di Roti. Jangan hapus service ini.
-
-## 5. Mesin yt-dlp dan fitur lain
-
-`netlify/functions/ytdlp.js` adalah adapter server-side untuk yt-dlp. Ia mendukung sejumlah extractor publik, termasuk beberapa jalur TikTok dan Instagram, tetapi tidak menjamin setiap konten selalu dapat dibaca. Akun privat, konten login-only, konten terhapus, age-gated, region-locked, atau URL yang dibatasi platform dapat gagal.
-
-Fitur TikTok, Instagram Download, pemantauan, dan fitur lain tetap berada di alur backend masing-masing. Pencarian profil/story/sorotan Instagram menggunakan browser Scramjet tertanam dan menjalankan form viewer secara berurutan; adapter JSON AnonyIG tidak wajib untuk jalur ini.
-
-## 6. Pemecahan masalah
-
-| Gejala | Penyebab / tindakan |
-|---|---|
-| `env.ANONYIG_API_TOKEN` bernilai `false` | Token belum disimpan pada Environment Variables Netlify atau belum deploy ulang. |
-| API membalas 401/403 | Token salah, tidak aktif, atau tidak memiliki akses. Periksa Integrations di console AnonyIG. |
-| API membalas 429 | Kuota atau rate limit penyedia tercapai. Periksa kuota dan tunggu; jangan mengulang secara agresif. |
-| Profil muncul tetapi postingan kosong | API mungkin tidak mengembalikan postingan atau format respons berubah; periksa log Netlify Function. |
-| Story kosong | Akun mungkin tidak memiliki Story aktif, kontennya tidak publik, atau API tidak mengembalikan media. |
-| Sorotan kosong | Akun mungkin tidak punya Sorotan publik atau detail koleksi tidak berhasil dimuat. |
-| Endpoint `?a=ping` 404/HTML | Netlify Functions belum ter-deploy atau struktur repository/Base directory salah. |
-| `env.YTDLP` bernilai `false` | Build belum berhasil mengunduh dan membundel binary yt-dlp. Periksa log build. |
-
-## 7. Keamanan dan batas akses
-
-- Hanya data publik yang dapat ditampilkan. Akun privat dan Close Friends tidak dibuka.
-- Jangan memasukkan password Instagram, OTP, cookie, atau sesi akun ke situs viewer pihak ketiga.
-- Jangan pernah menaruh `ANONYIG_API_TOKEN`, `APIFY_TOKEN`, `INSTAGRAPI_API_KEY`, `COBALT_API_KEY`, atau `SIGN_API_KEY` di `public/index.html` atau repository publik.
-- Simpan semua token hanya di Environment Variables host terkait.
-- Jika provider gagal atau tidak mengembalikan data yang dapat diverifikasi, Roti harus menampilkan status gagal—bukan statistik atau media palsu.
+Scramjet dan `proxy-bootstrap` didistribusikan di bawah AGPL-3.0-only. Pertahankan atribusi dan ketentuan lisensi saat memodifikasi/menyediakan runtime. Wisp JS merupakan dependency dari `proxy-bootstrap`; periksa lisensi upstream pada saat redistribusi.

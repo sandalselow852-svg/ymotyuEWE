@@ -1,18 +1,19 @@
-# Otomasi Scramjet: cara kerja dan batas
+# Otomasi Instagram Roti Manis melalui Scramjet statis
 
-Roti mengontrol browser proxy Scramjet dengan satu tombol Cari. Scramjet memuat tiap viewer, plugin mencari input dan tombol pencarian, mengetik username secara programatis, mengirim formulir, lalu membaca DOM. Hasil terstruktur dikirim ke Roti.
+## Alur
 
-## Deploy
+- Input username dari menu Instagram Roti dikirim ke iframe same-origin `/scramjet/`.
+- Halaman Scramjet menyiapkan runtime statis dan mencoba Wisp publik dari daftar yang dikonfigurasi.
+- Setiap relay diuji memakai request HTTPS melalui LibcurlClient sebelum dipilih.
+- Plugin Scramjet mengamati halaman top-level viewer, mencari input username, mengisinya, menjalankan form, dan membaca hasil publik yang sesuai.
+- Hasil per situs dikirim ke parent Roti lewat `postMessage`.
 
-- Deploy Blueprint Render; pastikan `roti-manis-scramjet` dibuat dari folder `scramjet-proxy`.
-- Cek `https://roti-manis-scramjet.onrender.com/health`.
-- `public/index.html` mengarah ke `https://roti-manis-scramjet.onrender.com/?embed=1`. Ubah konstanta jika hostname Render berbeda.
-- Deploy ulang Netlify.
+## Batasan
 
-## Batas
+Ini adalah otomasi DOM deterministik, bukan AI yang menggerakkan pointer komputer. Situs yang meminta login, OTP, CAPTCHA/verifikasi, membatasi request (403/429), atau tidak punya form yang dikenal akan dilewati. Tidak ada upaya melewati pembatasan akses.
 
-- Semua 20 situs dicoba berurutan. Sumber yang tidak punya form yang dikenal, berubah desain, lambat, atau memblokir proxy mungkin gagal.
-- CAPTCHA, challenge, login, akun privat, dan Close Friends tidak diakses.
-- Tidak ada jaminan provider pihak ketiga gratis, aman, selalu aktif, atau mengizinkan otomasi. Periksa ketentuan masing-masing situs.
-- Data mentah viewer bisa mengandung iklan, tautan, atau teks yang keliru. UI hanya memakai username yang cocok dan bukti DOM yang tampak; tetap periksa sumbernya.
-- Otomasi ini bukan AI yang melihat layar. Ia menggunakan heuristik DOM untuk mencari input/tombol, mengisi, klik, dan membaca hasil.
+Roti mencoba sumber secara berurutan dan menampilkan hanya hasil yang lolos pencocokan username serta memiliki informasi/media/link yang terbaca. Tidak ada jaminan semua sumber akan berhasil.
+
+## Hosting tanpa Render
+
+Semua UI dan aset Scramjet dibangun ke folder `public/` saat Netlify menjalankan `npm run build`. Tidak ada server Node Scramjet terpisah, tidak ada `render.yaml`, dan tidak ada akun layanan hosting tambahan. Wisp berasal dari relay komunitas pihak ketiga; uptime dan privasinya tidak dijamin oleh Roti.

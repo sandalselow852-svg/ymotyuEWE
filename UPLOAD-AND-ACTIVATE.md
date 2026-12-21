@@ -1,13 +1,40 @@
-# Upload dan aktifkan Roti Manis + Scramjet otomatis
+# Upload dan aktifkan Scramjet tanpa Render
 
-1. Ekstrak ZIP dan upload seluruh isi folder ke root repository GitHub (jangan hanya folder `public`).
-2. Commit/push ke branch yang terhubung ke Netlify.
-3. Render → Blueprints → New Blueprint Instance → pilih repository yang sama. Deploy service `roti-manis-scramjet` dan service Instagram fallback jika memang diperlukan.
-4. Cek `https://roti-manis-scramjet.onrender.com/health`; harus menghasilkan JSON `ok: true`.
-5. Jika Render memberi hostname berbeda, ubah `SCRAMJET_SERVICE_URL` di `public/index.html` menjadi `https://HOST-RENDER-AKTUAL/?embed=1`, lalu commit lagi.
-6. Netlify harus membangun dari root repository dengan Node 22, command `npm run build`, publish `public`, Functions `netlify/functions`.
-7. Deploy ulang Netlify. Buka Roti → Instagram → Profil / Story / Sorotan. Masukkan username dan tekan Cari sekali.
+Roti Manis memakai GitHub + Netlify saja untuk hosting. Scramjet disiapkan sebagai aset statis saat Netlify build; koneksi keluar menggunakan Wisp publik yang dipilih otomatis oleh browser.
 
-Scramjet akan mencoba seluruh 20 sumber secara berurutan dan memperlihatkan progress serta halaman yang sedang dikunjungi di dalam Roti. Provider yang meminta login/CAPTCHA, menolak proxy, atau tidak memiliki formulir pencarian yang bisa dikenali akan dilewati. Hasil kosong tidak berarti akun pasti tidak ada.
+## GitHub
 
-Tidak perlu memasukkan API key untuk mode Scramjet. API token AnonyIG yang lama bersifat opsional dan hanya untuk integrasi API JSON tambahan. Jangan masukkan password Instagram, OTP, cookie, atau sesi akun.
+1. Ekstrak ZIP.
+2. Upload seluruh isi folder ke root repository GitHub yang sudah terhubung ke Netlify.
+3. Timpa file proyek lama bila diminta, lalu commit perubahan.
+4. Jangan upload folder `node_modules`; jangan hanya upload folder `public`.
+
+## Netlify
+
+Periksa Site configuration → Build & deploy → Build settings:
+
+- Base directory: kosong (root repository)
+- Build command: `npm run build`
+- Publish directory: `public`
+- Functions directory: `netlify/functions`
+- Node.js: `22`
+
+Lalu jalankan Deploys → Trigger deploy → Deploy site, atau tunggu deploy otomatis dari GitHub.
+
+Pada proses build, `scripts/install-scramjet.mjs` memanggil `proxy-bootstrap` untuk mengunduh runtime browser, menyalin file Scramjet/Controller/Libcurl ke `public/`, dan membuat `public/sw.js`. Tidak perlu membuat server Scramjet terpisah.
+
+## Tes
+
+Setelah status deploy `Published`:
+
+1. Buka domain Netlify Roti Manis.
+2. Masuk menu Instagram → Profil.
+3. Masukkan username publik tanpa `@` atau dengan `@`.
+4. Tekan Cari.
+5. Panel Scramjet akan menguji relay Wisp publik. Setelah relay lolos tes koneksi, Roti mencoba situs viewer satu per satu.
+
+Jika semua Wisp gagal, pesan error akan menyebutkan bahwa tidak ada relay publik yang bisa dipakai. Ini berarti daftar relay publik sedang tidak tersedia dari jaringan/browser saat itu; bukan berarti perlu membuat akun hosting baru.
+
+## Keamanan
+
+Relay Wisp publik dikelola pihak ketiga dan dapat melihat metadata koneksi/domain tujuan. Jangan masukkan password Instagram, OTP, cookie, token, atau data rahasia. Gunakan hanya konten publik. CAPTCHA, login, 403/429, dan penolakan situs tidak ditembus.

@@ -1,24 +1,7 @@
-# Roti Manis Scramjet service
+# Scramjet UI templates for Roti Manis
 
-This service hosts the Scramjet browser runtime and the Wisp WebSocket transport for the Instagram Viewer mode in Roti Manis. It is intentionally separate from Netlify Functions because the Wisp connection is a persistent WebSocket service.
+This folder contains the browser UI and automation templates copied into `public/scramjet/` by `scripts/install-scramjet.mjs` during the Netlify build.
 
-## Run
+There is no standalone Node server in this setup. Scramjet's browser runtime is downloaded and served as static assets from Netlify; the client connects to a community-operated public Wisp relay selected by `public/bootstrap-init.js`.
 
-```bash
-npm install
-npm start
-```
-
-The server listens on `PORT` (default `3030`) and exposes `/health`. `@mercuryworkshop/proxy-bootstrap` downloads the Scramjet/controller/utils bundles from npm at process startup.
-
-## Network guardrails
-
-Wisp is configured for HTTPS/443 only, TCP only, limited concurrent streams, no direct IP connections, and no private/loopback IP access. The host allowlist is limited to the viewer services provided by the Roti Manis app, Instagram, and common asset/CDN hosts. Add a domain only after verifying that a selected provider requires it.
-
-## Browser
-
-The browser UI is in `public/`. Its URL validator permits only the configured public viewer domains and Instagram. The parent Roti Manis UI may embed this browser; opening the service in a new tab is the fallback if a browser blocks a nested service-worker context.
-
-## License and attribution
-
-This service uses Scramjet and `proxy-bootstrap` from Mercury Workshop (AGPL-3.0-only) plus Wisp JS (LGPL-3.0-or-later). See the upstream repositories and license terms: https://github.com/MercuryWorkshop/scramjet and https://github.com/MercuryWorkshop/wisp-js. Keep the source and relevant license notices available when deploying modified network services.
+The proxy bootstrap package is installed as a root project dependency and used only at build time to fetch compatible Scramjet/controller/utils/libcurl bundles. It is not started as a network service.

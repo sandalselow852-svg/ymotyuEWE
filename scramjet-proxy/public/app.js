@@ -394,10 +394,10 @@ async function init() {
     $("#username").value = user;
     const initial = params.get("goto");
     if (initial) await navigate(initial);
-    else say("Scramjet siap. Roti dapat mengendalikan pencarian situs viewer publik.");
+    else say("Scramjet siap melalui relay Wisp publik. Roti dapat mengendalikan pencarian situs viewer publik.");
     if (params.get("embed") === "1") document.body.classList.add("embedded");
     history.replaceState(null, "", location.pathname);
-    sendToRoti("ready", { browser: "Scramjet", automation: true });
+    sendToRoti("ready", { browser: "Scramjet", automation: true, wisp: window.ROTI_ACTIVE_WISP || "relay publik terpilih" });
   } catch (error) {
     console.error("Scramjet initialization failed", error);
     say("Scramjet gagal dimulai: " + (error.message || error));

@@ -189,7 +189,7 @@ function draw(){
   $('#go').textContent=dq?'Download':S.m==='pantau'?'Pantau':'Cari';
 }
 const API='/.netlify/functions/api';let DIRECT=false;
-const SCRAMJET_SERVICE_URL='https://roti-manis-scramjet.onrender.com/?embed=1';
+const SCRAMJET_SERVICE_URL='/scramjet/?embed=1';
 let sjReady=false,sjFrameBooted=false,sjWaiters=[],sjPending=null,sjSequence=0;
 const sjShell=$('#sj-auto-shell'),sjFrame=$('#sj-auto-frame'),sjStatus=$('#sj-auto-status'),sjProgress=$('#sj-auto-progress'),sjResults=$('#sj-auto-results');
 function sjStatusText(text){if(sjStatus)sjStatus.textContent=text}
@@ -204,7 +204,13 @@ function sjHandleMessage(event){
   if(!sjFrame||event.source!==sjFrame.contentWindow||!event.data||event.data.channel!=='roti-scramjet')return;
   const data=event.data;
   if(data.type==='ready'){
-    sjReady=true;sjWaiters.splice(0).forEach(resolve=>resolve());return;
+    sjReady=true;if(data.wisp)sjStatusText('Scramjet siap melalui relay publik '+data.wisp+'.');sjWaiters.splice(0).forEach(waiter=>{clearTimeout(waiter.timer);waiter.resolve()});return;
+  }
+  if(data.type==='error'&&!sjPending){
+    const error=new Error(data.message||'Scramjet gagal dimulai.');
+    sjStatusText('Scramjet gagal: '+error.message);
+    sjWaiters.splice(0).forEach(waiter=>{clearTimeout(waiter.timer);waiter.reject(error)});
+    return;
   }
   if(!sjPending||data.jobId!==sjPending.jobId)return;
   if(data.type==='started'){
@@ -238,12 +244,13 @@ function ensureScramjetReady(){
   if(!sjFrameBooted){sjFrameBooted=true;sjFrame.src=SCRAMJET_SERVICE_URL}
   if(sjReady)return Promise.resolve();
   return new Promise((resolve,reject)=>{
-    const timeout=setTimeout(()=>reject(new Error('Browser Scramjet tidak mengirim sinyal siap. Periksa service Render roti-manis-scramjet.')),75000);
-    sjWaiters.push(()=>{clearTimeout(timeout);resolve()});
+    const waiter={resolve,reject,timer:null};
+    waiter.timer=setTimeout(()=>{sjWaiters=sjWaiters.filter(item=>item!==waiter);reject(new Error('Browser Scramjet tidak mengirim sinyal siap. Periksa aset Netlify dan apakah ada relay Wisp publik yang aktif.'))},75000);
+    sjWaiters.push(waiter);
   });
 }
 async function runScramjetSearch(query,mode){
-  sjShell.hidden=false;sjResults.replaceChildren();sjProgressValue(0,1);sjStatusText('Menghubungkan ke browser Scramjet…');
+  sjShell.hidden=false;sjResults.replaceChildren();sjProgressValue(0,1);sjStatusText('Memuat Scramjet dan mencari relay Wisp publik…');
   await ensureScramjetReady();
   if(sjPending)throw new Error('Pencarian Scramjet sebelumnya masih berjalan.');
   const jobId='roti-'+Date.now()+'-'+(++sjSequence);

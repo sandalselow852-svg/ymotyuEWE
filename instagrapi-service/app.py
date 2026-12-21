@@ -230,7 +230,7 @@ def _cleanup_tiktok_story_files() -> None:
 def _run_ttdlp(target: str, base_url: str) -> dict[str, Any]:
     binary = shutil.which("tt-dlp")
     if not binary:
-        raise HTTPException(status_code=503, detail="Fallback tt-dlp belum tersedia pada service. Periksa build log Render.")
+        raise HTTPException(status_code=503, detail="Fallback tt-dlp belum tersedia pada service. Periksa build log host layanan.")
     root = Path(tempfile.mkdtemp(prefix="roti-manis-tt-story-"))
     args = [binary, "--output", str(root), "--limit", "1", "--sleep", "0"]
     cookies = _tiktok_cookie_file()
